@@ -87,11 +87,13 @@ def _build_tree(directory: Path, base: Path) -> list[dict]:
 
         rel_posix = entry.relative_to(base).as_posix()
         if entry.is_dir():
+            stat = entry.stat()
             items.append(
                 {
                     "name": entry.name,
                     "path": rel_posix,
                     "type": "folder",
+                    "modified": int(stat.st_mtime),
                     "children": _build_tree(entry, base),
                 }
             )

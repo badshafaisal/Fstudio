@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import {
+  ArrowLeft,
   ChevronDown,
   ChevronRight,
   File,
@@ -7,6 +8,7 @@ import {
   FileText,
   Film,
   Folder,
+  FolderKanban,
   FolderOpen,
   FolderPlus,
   Image,
@@ -52,13 +54,15 @@ function isSameOrNested(targetPath, basePath) {
 
 export default function Sidebar({
   apiUrl,
-  tree,
+  currentProject,
+  projectsCount,
   projectsRoot,
   activeFolder,
   setActiveFolder,
   selectedFile,
   setSelectedFile,
   onRefresh,
+  onBackToHub,
   updateInfo,
   updating,
   onUpdate,
@@ -68,17 +72,32 @@ export default function Sidebar({
   const [busy, setBusy] = useState(false)
   const fileInputRef = useRef(null)
 
+  const projectRootPath = currentProject?.path || ''
+  const scopedTargetDir =
+    activeFolder && isSameOrNested(activeFolder, projectRootPath)
+      ? activeFolder
+      : projectRootPath
+
+  const relativeTargetDisplay =
+    scopedTargetDir === projectRootPath
+      ? `${currentProject?.name || ''}/`
+      : scopedTargetDir
+
   const toggleFolder = (folderPath) => {
     setActiveFolder(folderPath)
     setExpanded((prev) => ({ ...prev, [folderPath]: !prev[folderPath] }))
   }
 
-  const handleCreateFolder = async (parentPath = '') => {
-    const label = parentPath ? `New subfolder inside "${parentPath}":` : 'New project folder name:'
-    const name = window.prompt(label)
+  const handleCreateSubfolder = async (parentPath = scopedTargetDir) => {
+    if (!projectRootPath) return
+    const safeParent = isSameOrNested(parentPath, projectRootPath)
+      ? parentPath
+      : projectRootPath
+    const displayParent = safeParent === projectRootPath ? currentProject.name : safeParent
+    const name = window.prompt(`New subfolder inside "${displayParent}":`)
     if (!name || !name.trim()) return
 
-    const fullPath = parentPath ? `${parentPath}/${name.trim()}` : name.trim()
+    const fullPath = `${safeParent}/${name.trim()}`
     setBusy(true)
     try {
       const res = await fetch(`${apiUrl}/api/projects/folder`, {
@@ -86,13 +105,10 @@ export default function Sidebar({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ path: fullPath }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Failed to create folder')
 
-      if (parentPath) {
-        setExpanded((prev) => ({ ...prev, [parentPath]: true }))
-      }
-      setExpanded((prev) => ({ ...prev, [data.path]: true }))
+      setExpanded((prev) => ({ ...prev, [safeParent]: true, [data.path]: true }))
       setActiveFolder(data.path)
       await onRefresh()
     } catch (err) {
@@ -103,14 +119,15 @@ export default function Sidebar({
   }
 
   const handleCreateScript = async () => {
-    const targetDir = activeFolder || ''
-    const label = targetDir
-      ? `New file inside "${targetDir}" (e.g. script.md, notes.txt):`
-      : 'New file in projects root (e.g. notes.md):'
-    const name = window.prompt(label, 'script.md')
+    if (!projectRootPath) return
+    const targetDir = scopedTargetDir
+    const name = window.prompt(
+      `New file inside "${targetDir}" (e.g. script.md, notes.txt):`,
+      'script.md'
+    )
     if (!name || !name.trim()) return
 
-    const fullPath = targetDir ? `${targetDir}/${name.trim()}` : name.trim()
+    const fullPath = `${targetDir}/${name.trim()}`
     setBusy(true)
     try {
       const res = await fetch(`${apiUrl}/api/projects/file`, {
@@ -118,12 +135,10 @@ export default function Sidebar({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ path: fullPath, content: '' }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Failed to create file')
 
-      if (targetDir) {
-        setExpanded((prev) => ({ ...prev, [targetDir]: true }))
-      }
+      setExpanded((prev) => ({ ...prev, [targetDir]: true }))
       await onRefresh()
     } catch (err) {
       window.alert(err.message)
@@ -134,10 +149,11 @@ export default function Sidebar({
 
   const handleUpload = async (event) => {
     const files = Array.from(event.target.files || [])
-    if (files.length === 0) return
+    if (files.length === 0 || !projectRootPath) return
 
+    const targetDir = scopedTargetDir
     const formData = new FormData()
-    formData.append('folder', activeFolder || '')
+    formData.append('folder', targetDir)
     files.forEach((f) => formData.append('files', f))
 
     setBusy(true)
@@ -146,12 +162,10 @@ export default function Sidebar({
         method: 'POST',
         body: formData,
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Upload failed')
 
-      if (activeFolder) {
-        setExpanded((prev) => ({ ...prev, [activeFolder]: true }))
-      }
+      setExpanded((prev) => ({ ...prev, [targetDir]: true }))
       await onRefresh()
     } catch (err) {
       window.alert(err.message)
@@ -173,7 +187,7 @@ export default function Sidebar({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ old_path: item.path, new_name: newName.trim() }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Rename failed')
 
       const newPath = data.path
@@ -205,7 +219,7 @@ export default function Sidebar({
     e.stopPropagation()
     const msg =
       item.type === 'folder'
-        ? `Delete folder "${item.name}" and everything inside it?`
+        ? `Delete subfolder "${item.name}" and everything inside it?`
         : `Delete file "${item.name}"?`
     if (!window.confirm(msg)) return
 
@@ -215,11 +229,11 @@ export default function Sidebar({
         `${apiUrl}/api/projects/item?path=${encodeURIComponent(item.path)}`,
         { method: 'DELETE' }
       )
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Delete failed')
 
       if (isSameOrNested(activeFolder, item.path)) {
-        setActiveFolder('')
+        setActiveFolder(projectRootPath)
       }
       if (selectedFile && isSameOrNested(selectedFile.path, item.path)) {
         setSelectedFile(null)
@@ -245,7 +259,7 @@ export default function Sidebar({
     const isFolder = item.type === 'folder'
     const isOpen = !!expanded[item.path]
     const isSelected = isFolder
-      ? activeFolder === item.path
+      ? scopedTargetDir === item.path
       : selectedFile?.path === item.path
 
     return (
@@ -287,7 +301,7 @@ export default function Sidebar({
               <button
                 onClick={(e) => {
                   e.stopPropagation()
-                  handleCreateFolder(item.path)
+                  handleCreateSubfolder(item.path)
                 }}
                 title="New Subfolder"
                 className="p-0.5 hover:text-emerald-400 cursor-pointer"
@@ -337,92 +351,143 @@ export default function Sidebar({
     ? 'bg-zinc-500'
     : 'bg-zinc-700'
 
+  const scopedChildren = currentProject?.children || []
+
   return (
     <aside className="w-72 shrink-0 border-r border-zinc-800 bg-zinc-900/40 flex flex-col h-full">
-      <div className="p-2.5 border-b border-zinc-800 flex items-center justify-between">
-        <span
-          onClick={() => setActiveFolder('')}
-          title="Select projects root"
-          className="text-xs font-semibold tracking-wide uppercase text-zinc-400 cursor-pointer hover:text-zinc-200"
-        >
-          Projects
-        </span>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => handleCreateFolder('')}
-            disabled={busy}
-            title="New Project Folder"
-            className="p-1.5 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-zinc-300 cursor-pointer"
-          >
-            <FolderPlus className="w-3.5 h-3.5 text-emerald-400" />
-          </button>
-          <button
-            onClick={() => handleCreateFolder(activeFolder)}
-            disabled={busy}
-            title={activeFolder ? `New Subfolder in ${activeFolder}` : 'New Subfolder'}
-            className="px-1.5 py-1 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-[11px] text-zinc-300 cursor-pointer"
-          >
-            +Sub
-          </button>
-          <button
-            onClick={handleCreateScript}
-            disabled={busy}
-            title="New Script / Text File"
-            className="p-1.5 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-zinc-300 cursor-pointer"
-          >
-            <FilePlus className="w-3.5 h-3.5 text-sky-400" />
-          </button>
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={busy}
-            title={activeFolder ? `Upload files to ${activeFolder}` : 'Upload files to projects'}
-            className="p-1.5 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-zinc-300 cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5 text-amber-400" />
-          </button>
-          <button
-            onClick={onRefresh}
-            disabled={busy}
-            title="Sync from disk"
-            className="p-1.5 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-zinc-400 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          onChange={handleUpload}
-          className="hidden"
-        />
-      </div>
-
-      <div
-        className="px-2.5 py-1.5 border-b border-zinc-800/70 bg-zinc-950/60 text-[11px] text-zinc-400 truncate"
-        title={projectsRoot?.path || ''}
-      >
-        Target:{' '}
-        <span className="text-zinc-200">
-          {projectsRoot?.name || 'projects'}/{activeFolder}
-        </span>
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
-        {tree.length === 0 ? (
-          <div className="text-center py-8 px-3 space-y-2">
-            <p className="text-xs text-zinc-500">No projects yet.</p>
+      {currentProject ? (
+        <>
+          {/* Opened Project Header + Back to Hub */}
+          <div className="px-2.5 py-2 border-b border-zinc-800/80 bg-zinc-950/50 flex items-center justify-between gap-2">
             <button
-              onClick={() => handleCreateFolder('')}
-              className="px-2.5 py-1.5 rounded-[2px] border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 cursor-pointer"
+              onClick={onBackToHub}
+              className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 cursor-pointer"
             >
-              + Create First Project
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>All Projects</span>
+            </button>
+            <button
+              onClick={onRefresh}
+              disabled={busy}
+              title="Sync project from disk"
+              className="p-1 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-zinc-400 hover:text-zinc-200 cursor-pointer"
+            >
+              <RefreshCw className={`w-3 h-3 ${busy ? 'animate-spin' : ''}`} />
             </button>
           </div>
-        ) : (
-          tree.map((item) => renderNode(item, 0))
-        )}
-      </div>
+
+          {/* Scoped Project Root & Action Toolbar */}
+          <div className="p-2.5 border-b border-zinc-800 flex items-center justify-between gap-2">
+            <button
+              onClick={() => setActiveFolder(projectRootPath)}
+              title={`Select project root: ${currentProject.name}`}
+              className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer group"
+            >
+              <FolderOpen className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="text-xs font-semibold text-zinc-100 group-hover:text-emerald-300 truncate">
+                {currentProject.name}
+              </span>
+            </button>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={() => handleCreateSubfolder(scopedTargetDir)}
+                disabled={busy}
+                title={`New Subfolder in ${relativeTargetDisplay}`}
+                className="inline-flex items-center gap-1 px-1.5 py-1 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-[11px] text-zinc-300 cursor-pointer"
+              >
+                <FolderPlus className="w-3 h-3 text-emerald-400" />
+                <span>Sub</span>
+              </button>
+              <button
+                onClick={handleCreateScript}
+                disabled={busy}
+                title="New Script / Text File"
+                className="p-1.5 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-zinc-300 cursor-pointer"
+              >
+                <FilePlus className="w-3.5 h-3.5 text-sky-400" />
+              </button>
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={busy}
+                title={`Upload files to ${relativeTargetDisplay}`}
+                className="p-1.5 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-zinc-300 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5 text-amber-400" />
+              </button>
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              onChange={handleUpload}
+              className="hidden"
+            />
+          </div>
+
+          <div
+            className="px-2.5 py-1.5 border-b border-zinc-800/70 bg-zinc-950/60 text-[11px] text-zinc-400 truncate"
+            title={scopedTargetDir}
+          >
+            Target: <span className="text-zinc-200">{relativeTargetDisplay}</span>
+          </div>
+
+          {/* ONLY this project's subfolders & files */}
+          <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
+            {scopedChildren.length === 0 ? (
+              <div className="text-center py-8 px-3 space-y-2.5">
+                <p className="text-xs text-zinc-500">This project has no files or subfolders yet.</p>
+                <div className="flex items-center justify-center gap-1.5">
+                  <button
+                    onClick={() => handleCreateSubfolder(projectRootPath)}
+                    className="px-2.5 py-1.5 rounded-[2px] border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 cursor-pointer"
+                  >
+                    + Subfolder
+                  </button>
+                  <button
+                    onClick={handleCreateScript}
+                    className="px-2.5 py-1.5 rounded-[2px] border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-xs text-zinc-300 cursor-pointer"
+                  >
+                    + File
+                  </button>
+                </div>
+              </div>
+            ) : (
+              scopedChildren.map((item) => renderNode(item, 0))
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          {/* Home / Project Hub Sidebar View (no project files exposed) */}
+          <div className="p-2.5 border-b border-zinc-800 flex items-center justify-between">
+            <span className="text-xs font-semibold tracking-wide uppercase text-zinc-400">
+              Workspace
+            </span>
+            <span className="text-[11px] text-zinc-500">
+              {projectsCount} {projectsCount === 1 ? 'project' : 'projects'}
+            </span>
+          </div>
+
+          <div className="flex-1 p-3 space-y-3 overflow-y-auto">
+            <div className="px-2.5 py-2 rounded-[2px] border border-zinc-800 bg-zinc-900 text-xs text-zinc-100 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2">
+                <FolderKanban className="w-3.5 h-3.5 text-emerald-400" />
+                <span>All Projects</span>
+              </span>
+              <span className="text-[11px] text-zinc-500">{projectsCount}</span>
+            </div>
+
+            <div className="px-2.5 py-3 rounded-[2px] border border-zinc-800/70 bg-zinc-950/50 space-y-1.5">
+              <p className="text-xs text-zinc-300 font-medium">Project Explorer</p>
+              <p className="text-[11px] text-zinc-500 leading-relaxed">
+                Open a project from the right to view and manage only that project&apos;s subfolders and files here.
+              </p>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Bottom Footer: Preferences + Update */}
       <div className="shrink-0 border-t border-zinc-800 bg-zinc-950/70">

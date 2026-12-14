@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2, Cpu, FileCode2, FolderKanban, X } from 'lucide-react'
 import Sidebar from './components/Sidebar.jsx'
+import ProjectHub from './components/ProjectHub.jsx'
 import SettingsModal from './components/SettingsModal.jsx'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
@@ -18,11 +19,26 @@ export default function App() {
   const [updating, setUpdating] = useState(false)
   const [updateDialog, setUpdateDialog] = useState(null)
   const [tree, setTree] = useState([])
+  const [treeLoaded, setTreeLoaded] = useState(false)
   const [projectsRoot, setProjectsRoot] = useState({ name: 'StudioOS_Projects', path: '' })
+  const [activeProjectPath, setActiveProjectPath] = useState('')
   const [activeFolder, setActiveFolder] = useState('')
   const [selectedFile, setSelectedFile] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const dialogRef = useRef(null)
+
+  const topLevelProjects = useMemo(
+    () => tree.filter((item) => item.type === 'folder'),
+    [tree]
+  )
+
+  const currentProject = useMemo(
+    () =>
+      activeProjectPath
+        ? topLevelProjects.find((item) => item.path === activeProjectPath) || null
+        : null,
+    [activeProjectPath, topLevelProjects]
+  )
 
   const loadProjects = useCallback(async () => {
     try {
@@ -31,9 +47,10 @@ export default function App() {
         const data = await res.json()
         setTree(data.items || [])
         setProjectsRoot({
-          name: data.root_name || 'projects',
+          name: data.root_name || 'StudioOS_Projects',
           path: data.root || '',
         })
+        setTreeLoaded(true)
       }
     } catch {
       // Backend might still be booting
@@ -57,6 +74,15 @@ export default function App() {
     loadProjects()
   }, [loadStatus, loadProjects])
 
+  // If the opened project was deleted externally on disk, return safely to Project Hub
+  useEffect(() => {
+    if (treeLoaded && activeProjectPath && !currentProject) {
+      setActiveProjectPath('')
+      setActiveFolder('')
+      setSelectedFile(null)
+    }
+  }, [treeLoaded, activeProjectPath, currentProject])
+
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
@@ -66,6 +92,18 @@ export default function App() {
       dialog.close()
     }
   }, [updateDialog])
+
+  const handleOpenProject = useCallback((projectPath) => {
+    setActiveProjectPath(projectPath)
+    setActiveFolder(projectPath)
+    setSelectedFile(null)
+  }, [])
+
+  const handleBackToHub = useCallback(() => {
+    setActiveProjectPath('')
+    setActiveFolder('')
+    setSelectedFile(null)
+  }, [])
 
   const handleUpdate = async () => {
     setUpdating(true)
@@ -110,17 +148,21 @@ export default function App() {
       {/* Top Studio Header */}
       <header className="h-11 shrink-0 border-b border-zinc-800 bg-zinc-900/80 px-4 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-1.5 font-semibold text-sm text-zinc-100">
+          <button
+            onClick={handleBackToHub}
+            title="Return to Projects Hub"
+            className="flex items-center gap-1.5 font-semibold text-sm text-zinc-100 hover:text-emerald-300 cursor-pointer shrink-0"
+          >
             <FolderKanban className="w-4 h-4 text-emerald-400" />
             <span>StudioOS</span>
-          </div>
+          </button>
           <span className="text-zinc-700">/</span>
           <span className="text-xs text-zinc-400 truncate" title={projectsRoot.path}>
-            {selectedFile
-              ? `${projectsRoot.name}/${selectedFile.path}`
-              : activeFolder
-              ? `${projectsRoot.name}/${activeFolder}`
-              : `${projectsRoot.name}/`}
+            {currentProject
+              ? selectedFile
+                ? selectedFile.path
+                : activeFolder || currentProject.name
+              : 'All Projects'}
           </span>
         </div>
 
@@ -138,57 +180,68 @@ export default function App() {
       <div className="flex-1 flex overflow-hidden">
         <Sidebar
           apiUrl={API_URL}
-          tree={tree}
+          currentProject={currentProject}
+          projectsCount={topLevelProjects.length}
           projectsRoot={projectsRoot}
           activeFolder={activeFolder}
           setActiveFolder={setActiveFolder}
           selectedFile={selectedFile}
           setSelectedFile={setSelectedFile}
           onRefresh={loadProjects}
+          onBackToHub={handleBackToHub}
           updateInfo={updateInfo}
           updating={updating}
           onUpdate={handleUpdate}
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        <main className="flex-1 p-6 overflow-y-auto flex items-center justify-center">
-          {selectedFile ? (
-            <div className="w-full max-w-lg rounded-[3px] border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
-                <FileCode2 className="w-4 h-4 text-sky-400" />
-                <span className="truncate">{selectedFile.name}</span>
+        {currentProject ? (
+          <main className="flex-1 p-6 overflow-y-auto flex items-center justify-center">
+            {selectedFile ? (
+              <div className="w-full max-w-lg rounded-[3px] border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
+                <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
+                  <FileCode2 className="w-4 h-4 text-sky-400" />
+                  <span className="truncate">{selectedFile.name}</span>
+                </div>
+                <div className="rounded-[2px] border border-zinc-800 bg-zinc-950 p-3 text-xs text-zinc-300 space-y-1.5">
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">Project Path</span>
+                    <span className="font-mono">{selectedFile.path}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">Detected Type</span>
+                    <span className="uppercase text-emerald-400">{selectedFile.kind}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">File Size</span>
+                    <span>{formatBytes(selectedFile.size)}</span>
+                  </div>
+                </div>
+                <p className="text-xs text-zinc-500">
+                  Media player &amp; live script editor will mount here in Step 12.
+                </p>
               </div>
-              <div className="rounded-[2px] border border-zinc-800 bg-zinc-950 p-3 text-xs text-zinc-300 space-y-1.5">
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">Relative Path</span>
-                  <span className="font-mono">{selectedFile.path}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">Detected Type</span>
-                  <span className="uppercase text-emerald-400">{selectedFile.kind}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">File Size</span>
-                  <span>{formatBytes(selectedFile.size)}</span>
-                </div>
+            ) : (
+              <div className="text-center max-w-sm space-y-2">
+                <p className="text-sm text-zinc-300">
+                  Active folder: <span className="text-emerald-400">{activeFolder || currentProject.name}</span>
+                </p>
+                <p className="text-xs text-zinc-500">
+                  Create nested subfolders, add scripts, or upload media inside this project using the sidebar on the left.
+                </p>
               </div>
-              <p className="text-xs text-zinc-500">
-                Media player & live script editor will mount here in Step 12.
-              </p>
-            </div>
-          ) : (
-            <div className="text-center max-w-sm space-y-2">
-              <p className="text-sm text-zinc-300">
-                {activeFolder
-                  ? `Active folder: ${projectsRoot.name}/${activeFolder}`
-                  : 'Select or create a project folder on the left'}
-              </p>
-              <p className="text-xs text-zinc-500">
-                Create unlimited nested subfolders, add script files, or upload videos directly into any folder.
-              </p>
-            </div>
-          )}
-        </main>
+            )}
+          </main>
+        ) : (
+          <ProjectHub
+            apiUrl={API_URL}
+            projects={topLevelProjects}
+            projectsRoot={projectsRoot}
+            onOpenProject={handleOpenProject}
+            onRefresh={loadProjects}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
+        )}
       </div>
 
       {/* Preferences Modal */}
@@ -197,6 +250,7 @@ export default function App() {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         onSaved={() => {
+          setActiveProjectPath('')
           setActiveFolder('')
           setSelectedFile(null)
           loadProjects()
