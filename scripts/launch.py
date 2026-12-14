@@ -1,0 +1,242 @@
+import argparse
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import sysconfig
+import time
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+
+
+def load_env_file(env: dict[str, str]) -> None:
+    """Load key=value pairs from .env without overriding existing environment variables."""
+    env_file = ROOT_DIR / ".env"
+    if not env_file.is_file():
+        return
+    for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        env.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+def configure_compute_env(env: dict[str, str], device: str) -> None:
+    """Configure CUDA library paths for GPU mode or hide GPUs for strict CPU mode."""
+    env["COMPUTE_DEVICE"] = device
+
+    if device == "cpu":
+        env["CUDA_VISIBLE_DEVICES"] = ""
+        return
+
+    nvidia_dir = Path(sysconfig.get_path("purelib")) / "nvidia"
+    lib_paths: list[str] = []
+    if nvidia_dir.is_dir():
+        for sub in ("cublas", "cudnn"):
+            for folder in ("lib", "bin"):
+                candidate = nvidia_dir / sub / folder
+                if candidate.is_dir():
+                    lib_paths.append(str(candidate))
+
+    if lib_paths:
+        path_var = "PATH" if os.name == "nt" else "LD_LIBRARY_PATH"
+        existing = env.get(path_var, "")
+        joined = os.pathsep.join(lib_paths)
+        env[path_var] = f"{joined}{os.pathsep}{existing}" if existing else joined
+
+
+def resolve_device(requested: str | None, env: dict[str, str]) -> str:
+    """Resolve auto/cuda/cpu compute mode from CLI argument or .env."""
+    mode = (requested or env.get("COMPUTE_DEVICE") or "auto").strip().lower()
+    if mode in {"cuda", "cpu"}:
+        return mode
+    try:
+        import ctranslate2
+
+        return "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
+    except Exception:
+        return "cpu"
+
+
+def build_runtime_env(requested_device: str | None) -> tuple[dict[str, str], str]:
+    """Build portable environment variables with all caches confined inside StudioOS."""
+    env = os.environ.copy()
+    load_env_file(env)
+
+    device = resolve_device(requested_device, env)
+    host = env.get("BACKEND_HOST", "127.0.0.1")
+    port = env.get("BACKEND_PORT", "8000")
+    cache_dir = (ROOT_DIR / env.get("CACHE_DIR", "./cache")).resolve()
+
+    hf_dir = cache_dir / "hf"
+    tmp_dir = cache_dir / "tmp"
+    npm_dir = cache_dir / "npm"
+    previews_dir = cache_dir / "previews"
+    for directory in (hf_dir, tmp_dir, npm_dir, previews_dir):
+        directory.mkdir(parents=True, exist_ok=True)
+
+    client_host = "127.0.0.1" if host in {"0.0.0.0", "::", ""} else host
+
+    env["STUDIO_ROOT"] = str(ROOT_DIR)
+    env["HF_HOME"] = str(hf_dir)
+    env["TMPDIR"] = str(tmp_dir)
+    env["TMP"] = str(tmp_dir)
+    env["TEMP"] = str(tmp_dir)
+    env["npm_config_cache"] = str(npm_dir)
+    env["VITE_API_URL"] = f"http://{client_host}:{port}"
+
+    # Prepend portable Node.js and FFmpeg to PATH so tools do not depend on global installs
+    extra_bins: list[str] = []
+    node_bin_dir = ROOT_DIR / "runtime" / "node" if os.name == "nt" else ROOT_DIR / "runtime" / "node" / "bin"
+    if node_bin_dir.is_dir():
+        extra_bins.append(str(node_bin_dir))
+
+    ffmpeg_bin_dir = ROOT_DIR / "runtime" / "ffmpeg"
+    if ffmpeg_bin_dir.is_dir():
+        extra_bins.append(str(ffmpeg_bin_dir))
+
+    if extra_bins:
+        env["PATH"] = f"{os.pathsep.join(extra_bins)}{os.pathsep}{env.get('PATH', '')}"
+
+    configure_compute_env(env, device)
+    return env, device
+
+
+def run_self_check(env: dict[str, str], device: str) -> int:
+    """Verify backend runtime, portable Node.js, FFmpeg, and compute mode in a child process."""
+    print(f"Root Dir    : {ROOT_DIR}")
+    print(f"Mode        : {device.upper()}")
+    print(f"Backend URL : {env['VITE_API_URL']}")
+
+    node_exe = shutil.which("node", path=env.get("PATH"))
+    if node_exe:
+        node_ver = subprocess.check_output([node_exe, "-v"], env=env, text=True).strip()
+        print(f"Portable Node  : {node_ver} ({node_exe})")
+    else:
+        print("Portable Node  : NOT FOUND")
+
+    ffmpeg_exe = shutil.which("ffmpeg", path=env.get("PATH"))
+    ffprobe_exe = shutil.which("ffprobe", path=env.get("PATH"))
+    if ffmpeg_exe and ffprobe_exe:
+        ffmpeg_ver = subprocess.check_output([ffmpeg_exe, "-version"], env=env, text=True).splitlines()[0]
+        print(f"Portable FFmpeg: {ffmpeg_ver} ({ffmpeg_exe})")
+    else:
+        print("Portable FFmpeg: NOT FOUND")
+
+    # Multiline string preserves indentation for nested if/else blocks
+    check_code = """
+import ctypes, os, sys, fastapi, ctranslate2, faster_whisper
+
+mode = os.environ.get("COMPUTE_DEVICE", "cpu")
+if mode == "cuda":
+    if sys.platform == "linux":
+        ctypes.CDLL("libcublas.so.12")
+        ctypes.CDLL("libcudnn_ops.so.9")
+    print("CHECK PASSED: GPU ready | CUDA devices:", ctranslate2.get_cuda_device_count())
+else:
+    print("CHECK PASSED: CPU mode ready | CUDA devices visible:", ctranslate2.get_cuda_device_count())
+"""
+    result = subprocess.run([sys.executable, "-c", check_code], env=env, cwd=str(ROOT_DIR))
+    return result.returncode
+
+
+def _terminate_process(proc: subprocess.Popen) -> None:
+    if proc.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    else:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=2)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="StudioOS cross-platform launcher")
+    parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default=None)
+    parser.add_argument("--check", action="store_true", help="Verify environment without starting servers")
+    args = parser.parse_args()
+
+    env, device = build_runtime_env(args.device)
+
+    if args.check:
+        return run_self_check(env, device)
+
+    host = env.get("BACKEND_HOST", "127.0.0.1")
+    backend_port = env.get("BACKEND_PORT", "8000")
+    frontend_port = env.get("FRONTEND_PORT", "5173")
+
+    processes: list[subprocess.Popen] = []
+    shutting_down = False
+
+    def shutdown(*_args) -> None:
+        nonlocal shutting_down
+        if shutting_down:
+            return
+        shutting_down = True
+        for proc in processes:
+            _terminate_process(proc)
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, shutdown)
+    signal.signal(signal.SIGTERM, shutdown)
+
+    if not (ROOT_DIR / "backend" / "main.py").is_file():
+        print("backend/main.py not found yet. Run with --check to verify setup.")
+        return 1
+
+    print(f"Starting StudioOS Backend ({device.upper()}) at http://{host}:{backend_port} ...")
+    backend_proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "backend.main:app",
+            "--host",
+            host,
+            "--port",
+            backend_port,
+            "--reload",
+            "--reload-dir",
+            "backend",
+        ],
+        cwd=str(ROOT_DIR),
+        env=env,
+    )
+    processes.append(backend_proc)
+
+    frontend_dir = ROOT_DIR / "frontend"
+    npm_bin = shutil.which("npm.cmd", path=env.get("PATH")) or shutil.which("npm", path=env.get("PATH"))
+    if (frontend_dir / "package.json").is_file() and npm_bin:
+        print(f"Starting StudioOS Frontend at http://{host}:{frontend_port} ...")
+        frontend_proc = subprocess.Popen(
+            [npm_bin, "run", "dev", "--", "--port", frontend_port, "--host", host],
+            cwd=str(frontend_dir),
+            env=env,
+        )
+        processes.append(frontend_proc)
+
+    while True:
+        for proc in processes:
+            if proc.poll() is not None:
+                shutdown()
+        time.sleep(0.5)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,19 @@
+# Local user data and heavy caches (never pushed, safe during auto-updates)
+projects/
+data/
+runtime/
+cache/
+.env
+
+# Python and Node artifacts
+__pycache__/
+*.pyc
+venv/
+.venv/
+frontend/node_modules/
+frontend/dist/
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/

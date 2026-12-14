@@ -1,0 +1,90 @@
+import os
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Resolve StudioOS root dynamically from env or relative to this file
+ROOT_DIR = Path(os.environ.get("STUDIO_ROOT") or Path(__file__).resolve().parents[2]).resolve()
+
+
+class Settings(BaseSettings):
+    backend_host: str = "127.0.0.1"
+    backend_port: int = 8000
+    frontend_port: int = 5173
+    compute_device: str = "auto"
+
+    projects_dir: str = "./projects"
+    data_dir: str = "./data"
+    cache_dir: str = "./cache"
+
+    gemini_api_key: str = ""
+    groq_api_key: str = ""
+    openrouter_api_key: str = ""
+
+    model_config = SettingsConfigDict(
+        env_file=str(ROOT_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    @property
+    def resolved_projects_dir(self) -> Path:
+        return (ROOT_DIR / self.projects_dir).resolve()
+
+    @property
+    def resolved_data_dir(self) -> Path:
+        return (ROOT_DIR / self.data_dir).resolve()
+
+    @property
+    def resolved_cache_dir(self) -> Path:
+        return (ROOT_DIR / self.cache_dir).resolve()
+
+    @property
+    def resolved_runtime_dir(self) -> Path:
+        return (ROOT_DIR / "runtime").resolve()
+
+    @property
+    def resolved_compute_device(self) -> str:
+        mode = (self.compute_device or "auto").strip().lower()
+        if mode in {"cuda", "cpu"}:
+            return mode
+        try:
+            import ctranslate2
+
+            return "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
+        except Exception:
+            return "cpu"
+
+    @property
+    def uv_bin(self) -> Path:
+        name = "uv.exe" if os.name == "nt" else "uv"
+        return self.resolved_runtime_dir / "bin" / name
+
+    @property
+    def venv_python_bin(self) -> Path:
+        if os.name == "nt":
+            return self.resolved_runtime_dir / "venv" / "Scripts" / "python.exe"
+        return self.resolved_runtime_dir / "venv" / "bin" / "python"
+
+    @property
+    def node_bin_dir(self) -> Path:
+        if os.name == "nt":
+            return self.resolved_runtime_dir / "node"
+        return self.resolved_runtime_dir / "node" / "bin"
+
+    @property
+    def npm_bin(self) -> Path:
+        name = "npm.cmd" if os.name == "nt" else "npm"
+        return self.node_bin_dir / name
+
+    @property
+    def ffmpeg_bin(self) -> Path:
+        name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+        return self.resolved_runtime_dir / "ffmpeg" / name
+
+    @property
+    def ffprobe_bin(self) -> Path:
+        name = "ffprobe.exe" if os.name == "nt" else "ffprobe"
+        return self.resolved_runtime_dir / "ffmpeg" / name
+
+
+settings = Settings()
