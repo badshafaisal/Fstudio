@@ -10,7 +10,7 @@ Everything—source code, portable runtimes, model caches, project media, and SQ
 
 ### 1. Clone from GitHub
 ```bash
-git clone <your-github-repo-url> StudioOS
+git clone https://github.com/badshafaisal/StudioOS.git StudioOS
 cd StudioOS
 ```
 
