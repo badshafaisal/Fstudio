@@ -57,6 +57,9 @@ export default function Sidebar({
   selectedFile,
   setSelectedFile,
   onRefresh,
+  updateInfo,
+  updating,
+  onUpdate,
 }) {
   const [expanded, setExpanded] = useState({})
   const [busy, setBusy] = useState(false)
@@ -315,6 +318,22 @@ export default function Sidebar({
     )
   }
 
+  const hasUpdate = Boolean(updateInfo?.remote_configured && updateInfo?.behind_count > 0)
+  const updateStatusLabel = !updateInfo
+    ? 'Checking updates...'
+    : !updateInfo.remote_configured
+    ? 'Local mode'
+    : hasUpdate
+    ? 'Update available'
+    : 'Up to date'
+  const updateDotClass = !updateInfo
+    ? 'bg-zinc-600'
+    : hasUpdate
+    ? 'bg-emerald-400'
+    : updateInfo.remote_configured
+    ? 'bg-zinc-500'
+    : 'bg-zinc-700'
+
   return (
     <aside className="w-72 shrink-0 border-r border-zinc-800 bg-zinc-900/40 flex flex-col h-full">
       <div className="p-2.5 border-b border-zinc-800 flex items-center justify-between">
@@ -394,6 +413,29 @@ export default function Sidebar({
         ) : (
           tree.map((item) => renderNode(item, 0))
         )}
+      </div>
+
+      {/* Bottom Update Footer */}
+      <div className="shrink-0 p-2.5 border-t border-zinc-800 bg-zinc-950/70 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className={`w-2 h-2 rounded-full shrink-0 ${updateDotClass}`} />
+          <span className={`text-xs truncate ${hasUpdate ? 'text-emerald-300 font-medium' : 'text-zinc-400'}`}>
+            {updateStatusLabel}
+          </span>
+        </div>
+
+        <button
+          onClick={onUpdate}
+          disabled={updating}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border text-xs shrink-0 cursor-pointer disabled:opacity-50 ${
+            hasUpdate
+              ? 'border-emerald-600/70 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300'
+              : 'border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-200'
+          }`}
+        >
+          <RefreshCw className={`w-3 h-3 ${updating ? 'animate-spin' : ''}`} />
+          {updating ? 'Updating...' : 'Update'}
+        </button>
       </div>
     </aside>
   )
