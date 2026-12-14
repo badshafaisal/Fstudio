@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   ArrowUp,
   Check,
@@ -8,11 +8,11 @@ import {
   HardDrive,
   RefreshCw,
   Settings,
-  X,
 } from 'lucide-react'
+import { API_URL } from '../../api/client.js'
+import Modal from '../../components/ui/Modal.jsx'
 
-export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
-  const dialogRef = useRef(null)
+export default function SettingsModal({ open, onClose, onSaved }) {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [prefs, setPrefs] = useState(null)
@@ -20,7 +20,6 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
   const [createIfMissing, setCreateIfMissing] = useState(true)
   const [error, setError] = useState('')
 
-  // Built-in OS folder browser state
   const [browserOpen, setBrowserOpen] = useState(false)
   const [browsing, setBrowsing] = useState(false)
   const [browseData, setBrowseData] = useState(null)
@@ -30,7 +29,7 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
     setLoading(true)
     setError('')
     try {
-      const res = await fetch(`${apiUrl}/api/settings/preferences`)
+      const res = await fetch(`${API_URL}/api/settings/preferences`)
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Failed to load preferences')
       setPrefs(data)
@@ -40,37 +39,29 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
     } finally {
       setLoading(false)
     }
-  }, [apiUrl])
+  }, [])
 
-  const loadDirectory = useCallback(
-    async (targetPath = '') => {
-      setBrowsing(true)
-      setBrowseError('')
-      try {
-        const qs = targetPath ? `?path=${encodeURIComponent(targetPath)}` : ''
-        const res = await fetch(`${apiUrl}/api/settings/browse-dirs${qs}`)
-        const data = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(data.detail || 'Failed to browse directory')
-        setBrowseData(data)
-      } catch (err) {
-        setBrowseError(err.message)
-      } finally {
-        setBrowsing(false)
-      }
-    },
-    [apiUrl]
-  )
+  const loadDirectory = useCallback(async (targetPath = '') => {
+    setBrowsing(true)
+    setBrowseError('')
+    try {
+      const qs = targetPath ? `?path=${encodeURIComponent(targetPath)}` : ''
+      const res = await fetch(`${API_URL}/api/settings/browse-dirs${qs}`)
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.detail || 'Failed to browse directory')
+      setBrowseData(data)
+    } catch (err) {
+      setBrowseError(err.message)
+    } finally {
+      setBrowsing(false)
+    }
+  }, [])
 
   useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
     if (open) {
-      if (!dialog.open) dialog.showModal()
       setBrowserOpen(false)
       setBrowseError('')
       loadPreferences()
-    } else if (dialog.open) {
-      dialog.close()
     }
   }, [open, loadPreferences])
 
@@ -90,7 +81,7 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
     setBrowsing(true)
     setBrowseError('')
     try {
-      const res = await fetch(`${apiUrl}/api/settings/create-dir`, {
+      const res = await fetch(`${API_URL}/api/settings/create-dir`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -113,7 +104,7 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
     setSaving(true)
     setError('')
     try {
-      const res = await fetch(`${apiUrl}/api/settings/preferences`, {
+      const res = await fetch(`${API_URL}/api/settings/preferences`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -134,32 +125,8 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      onClose={onClose}
-      onClick={(e) => {
-        if (e.target === dialogRef.current) onClose()
-      }}
-      className="m-auto w-full max-w-xl rounded-[3px] border border-zinc-800 bg-zinc-900 text-zinc-100 p-0 shadow-2xl backdrop:bg-black/70"
-    >
-      <form onSubmit={handleSave} className="flex flex-col max-h-[85vh]">
-        {/* Header */}
-        <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-            <Settings className="w-4 h-4 text-emerald-400" />
-            <span>Preferences</span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Body */}
+    <Modal open={open} onClose={onClose} title="Preferences" icon={Settings} maxWidth="max-w-xl">
+      <form onSubmit={handleSave} className="flex flex-col overflow-hidden">
         <div className="p-4 space-y-4 overflow-y-auto">
           {loading ? (
             <div className="py-8 text-center text-xs text-zinc-400">Loading preferences...</div>
@@ -202,14 +169,12 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
                   </button>
                 </div>
 
-                {/* Quick Presets */}
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                   <span className="text-[11px] text-zinc-500">Quick presets:</span>
                   <button
                     type="button"
                     onClick={() => setProjectsInput('../StudioOS_Projects')}
                     className="px-2 py-0.5 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-[11px] text-zinc-300 cursor-pointer"
-                    title={prefs?.default_sibling_dir || '../StudioOS_Projects'}
                   >
                     Beside StudioOS (Default)
                   </button>
@@ -217,7 +182,6 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
                     type="button"
                     onClick={() => setProjectsInput('./projects')}
                     className="px-2 py-0.5 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-[11px] text-zinc-300 cursor-pointer"
-                    title={prefs?.default_inside_dir || './projects'}
                   >
                     Inside StudioOS
                   </button>
@@ -234,10 +198,8 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
                 </label>
               </div>
 
-              {/* Built-in Cross-Platform OS Folder Browser */}
               {browserOpen && (
                 <div className="rounded-[3px] border border-zinc-800 bg-zinc-950 overflow-hidden">
-                  {/* Quick Drives / Roots */}
                   {browseData?.quick_roots?.length > 0 && (
                     <div className="px-2.5 py-2 border-b border-zinc-800/80 flex flex-wrap items-center gap-1.5 bg-zinc-900/50">
                       <HardDrive className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
@@ -254,7 +216,6 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
                     </div>
                   )}
 
-                  {/* Current Directory Controls */}
                   <div className="px-2.5 py-2 border-b border-zinc-800 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <button
@@ -279,7 +240,6 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
                         type="button"
                         onClick={handleCreateSubfolder}
                         disabled={!browseData?.current_path || browsing}
-                        title="Create new folder here"
                         className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] border border-zinc-800 bg-zinc-900 hover:border-zinc-700 text-[11px] text-zinc-300 cursor-pointer"
                       >
                         <FolderPlus className="w-3 h-3 text-emerald-400" />
@@ -303,7 +263,6 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
                     </div>
                   )}
 
-                  {/* Folder List */}
                   <div className="max-h-52 overflow-y-auto p-1.5 space-y-0.5">
                     {browsing ? (
                       <div className="py-6 flex items-center justify-center gap-2 text-xs text-zinc-500">
@@ -340,7 +299,6 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
           )}
         </div>
 
-        {/* Footer */}
         <div className="px-4 py-3 border-t border-zinc-800 flex items-center justify-end gap-2 shrink-0 bg-zinc-950/40">
           <button
             type="button"
@@ -358,6 +316,6 @@ export default function SettingsModal({ apiUrl, open, onClose, onSaved }) {
           </button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   )
 }

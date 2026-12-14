@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, Cpu, FileCode2, FolderKanban, X } from 'lucide-react'
-import Sidebar from './components/Sidebar.jsx'
-import ProjectHub from './components/ProjectHub.jsx'
-import SettingsModal from './components/SettingsModal.jsx'
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
-
-function formatBytes(bytes) {
-  if (!bytes) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
-  return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`
-}
+import { AlertCircle, CheckCircle2 } from 'lucide-react'
+import { API_URL } from './api/client.js'
+import TopHeader from './components/layout/TopHeader.jsx'
+import StatusBar from './components/layout/StatusBar.jsx'
+import Modal from './components/ui/Modal.jsx'
+import Toast from './components/ui/Toast.jsx'
+import ToolsSidebar from './features/tools/ToolsSidebar.jsx'
+import ProjectHub from './features/projects/ProjectHub.jsx'
+import ProjectWorkspace from './features/projects/ProjectWorkspace.jsx'
+import SettingsModal from './features/settings/SettingsModal.jsx'
+import DownloaderModal from './features/downloader/DownloaderModal.jsx'
+import { useDownloader } from './features/downloader/useDownloader.js'
 
 function getProjectFromUrl() {
   try {
@@ -36,7 +35,7 @@ function setProjectInUrl(projectPath, replace = false) {
       window.history.pushState({ project: projectPath }, '', nextUrl)
     }
   } catch {
-    // Ignore history API errors
+    // Ignore history errors
   }
 }
 
@@ -58,6 +57,8 @@ export default function App() {
   const [updateInfo, setUpdateInfo] = useState(null)
   const [updating, setUpdating] = useState(false)
   const [updateDialog, setUpdateDialog] = useState(null)
+  const [toasts, setToasts] = useState([])
+
   const [tree, setTree] = useState([])
   const [treeLoaded, setTreeLoaded] = useState(false)
   const [projectsRoot, setProjectsRoot] = useState({ name: 'StudioOS_Projects', path: '' })
@@ -70,14 +71,29 @@ export default function App() {
         return saved
       }
     } catch {
-      // Ignore storage errors
+      // Ignore
     }
     return initialProject
   })
   const [selectedFile, setSelectedFile] = useState(null)
+  const [activeTool, setActiveTool] = useState('media_bin')
+  const [droppedFile, setDroppedFile] = useState(null)
+
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const dialogRef = useRef(null)
+  const [downloaderOpen, setDownloaderOpen] = useState(false)
   const restoredFileRef = useRef(false)
+
+  const notify = useCallback((message, kind = 'info') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    setToasts((prev) => [...prev, { id, message, kind }])
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id))
+    }, 4000)
+  }, [])
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id))
+  }, [])
 
   const topLevelProjects = useMemo(
     () => tree.filter((item) => item.type === 'folder'),
@@ -121,12 +137,25 @@ export default function App() {
       .catch(() => {})
   }, [])
 
+  const {
+    jobs: downloadJobs,
+    activeJobs: activeDownloadJobs,
+    refreshJobs: loadDownloadJobs,
+  } = useDownloader({
+    onJobCompleted: (job) => {
+      loadProjects()
+      if (job?.title) {
+        notify(`Saved: ${job.title}`, 'success')
+      }
+    },
+  })
+
   useEffect(() => {
     loadStatus()
     loadProjects()
   }, [loadStatus, loadProjects])
 
-  // Persist active subfolder & selected file per project across page reloads
+  // Persist active subfolder & selected file across page reloads
   useEffect(() => {
     if (!activeProjectPath) return
     try {
@@ -139,11 +168,11 @@ export default function App() {
         sessionStorage.removeItem(`studioos:file:${activeProjectPath}`)
       }
     } catch {
-      // Ignore storage errors
+      // Ignore
     }
   }, [activeProjectPath, activeFolder, selectedFile])
 
-  // Restore last selected file once tree loads on reload
+  // Restore last selected file once tree loads
   useEffect(() => {
     if (!treeLoaded || !currentProject || restoredFileRef.current) return
     restoredFileRef.current = true
@@ -154,24 +183,25 @@ export default function App() {
         if (match) setSelectedFile(match)
       }
     } catch {
-      // Ignore storage errors
+      // Ignore
     }
   }, [treeLoaded, currentProject])
 
-  // Support browser Back / Forward buttons cleanly
+  // Browser Back / Forward navigation
   useEffect(() => {
     const onPopState = () => {
       const nextProject = getProjectFromUrl()
       setActiveProjectPath(nextProject)
       setActiveFolder(nextProject)
       setSelectedFile(null)
+      setActiveTool('media_bin')
       restoredFileRef.current = false
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
-  // If the opened project was deleted externally on disk, return safely to Project Hub
+  // Return cleanly to Hub if opened project no longer exists on disk
   useEffect(() => {
     if (treeLoaded && activeProjectPath && !currentProject) {
       setActiveProjectPath('')
@@ -181,20 +211,12 @@ export default function App() {
     }
   }, [treeLoaded, activeProjectPath, currentProject])
 
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (updateDialog) {
-      if (!dialog.open) dialog.showModal()
-    } else if (dialog.open) {
-      dialog.close()
-    }
-  }, [updateDialog])
-
   const handleOpenProject = useCallback((projectPath) => {
     setActiveProjectPath(projectPath)
     setActiveFolder(projectPath)
     setSelectedFile(null)
+    setActiveTool('media_bin')
+    setDroppedFile(null)
     restoredFileRef.current = true
     setProjectInUrl(projectPath)
   }, [])
@@ -203,8 +225,17 @@ export default function App() {
     setActiveProjectPath('')
     setActiveFolder('')
     setSelectedFile(null)
+    setActiveTool('media_bin')
+    setDroppedFile(null)
     restoredFileRef.current = true
     setProjectInUrl('')
+  }, [])
+
+  const handleSelectGalleryFile = useCallback((file) => {
+    setSelectedFile(file)
+    if (file) {
+      setActiveTool('media_bin')
+    }
   }, [])
 
   const handleUpdate = async () => {
@@ -247,49 +278,24 @@ export default function App() {
 
   return (
     <div className="h-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-hidden">
-      {/* Top Studio Header */}
-      <header className="h-11 shrink-0 border-b border-zinc-800 bg-zinc-900/80 px-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            onClick={handleBackToHub}
-            title="Return to Projects Hub"
-            className="flex items-center gap-1.5 font-semibold text-sm text-zinc-100 hover:text-emerald-300 cursor-pointer shrink-0"
-          >
-            <FolderKanban className="w-4 h-4 text-emerald-400" />
-            <span>StudioOS</span>
-          </button>
-          <span className="text-zinc-700">/</span>
-          <span className="text-xs text-zinc-400 truncate" title={projectsRoot.path}>
-            {currentProject
-              ? selectedFile
-                ? selectedFile.path
-                : activeFolder || currentProject.name
-              : 'All Projects'}
-          </span>
-        </div>
+      <TopHeader
+        currentProject={currentProject}
+        activeFolder={activeFolder}
+        selectedFile={selectedFile}
+        projectsRoot={projectsRoot}
+        activeDownloadJobs={activeDownloadJobs}
+        health={health}
+        onBackToHub={handleBackToHub}
+        onOpenDownloader={() => setDownloaderOpen(true)}
+      />
 
-        <div className="flex items-center gap-3 shrink-0">
-          {health && (
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] border border-zinc-800 bg-zinc-950 text-xs text-emerald-400 uppercase">
-              <Cpu className="w-3 h-3" />
-              {health.compute_device} ({health.cuda_devices})
-            </span>
-          )}
-        </div>
-      </header>
-
-      {/* Main Split Workspace */}
       <div className="flex-1 flex overflow-hidden">
-        <Sidebar
-          apiUrl={API_URL}
+        <ToolsSidebar
           currentProject={currentProject}
           projectsCount={topLevelProjects.length}
           projectsRoot={projectsRoot}
-          activeFolder={activeFolder}
-          setActiveFolder={setActiveFolder}
-          selectedFile={selectedFile}
-          setSelectedFile={setSelectedFile}
-          onRefresh={loadProjects}
+          activeTool={activeTool}
+          onSelectTool={setActiveTool}
           onBackToHub={handleBackToHub}
           updateInfo={updateInfo}
           updating={updating}
@@ -302,45 +308,25 @@ export default function App() {
             <p className="text-xs text-zinc-500">Loading project...</p>
           </main>
         ) : currentProject ? (
-          <main className="flex-1 p-6 overflow-y-auto flex items-center justify-center">
-            {selectedFile ? (
-              <div className="w-full max-w-lg rounded-[3px] border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
-                <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
-                  <FileCode2 className="w-4 h-4 text-sky-400" />
-                  <span className="truncate">{selectedFile.name}</span>
-                </div>
-                <div className="rounded-[2px] border border-zinc-800 bg-zinc-950 p-3 text-xs text-zinc-300 space-y-1.5">
-                  <div className="flex justify-between">
-                    <span className="text-zinc-500">Project Path</span>
-                    <span className="font-mono">{selectedFile.path}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-zinc-500">Detected Type</span>
-                    <span className="uppercase text-emerald-400">{selectedFile.kind}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-zinc-500">File Size</span>
-                    <span>{formatBytes(selectedFile.size)}</span>
-                  </div>
-                </div>
-                <p className="text-xs text-zinc-500">
-                  Media player &amp; live script editor will mount here in Step 12.
-                </p>
-              </div>
-            ) : (
-              <div className="text-center max-w-sm space-y-2">
-                <p className="text-sm text-zinc-300">
-                  Active folder: <span className="text-emerald-400">{activeFolder || currentProject.name}</span>
-                </p>
-                <p className="text-xs text-zinc-500">
-                  Create nested subfolders, add scripts, or upload media inside this project using the sidebar on the left.
-                </p>
-              </div>
-            )}
-          </main>
+          <ProjectWorkspace
+            currentProject={currentProject}
+            projects={topLevelProjects}
+            projectsRoot={projectsRoot}
+            activeFolder={activeFolder}
+            setActiveFolder={setActiveFolder}
+            selectedFile={selectedFile}
+            setSelectedFile={handleSelectGalleryFile}
+            activeTool={activeTool}
+            onSelectTool={setActiveTool}
+            droppedFile={droppedFile}
+            onDropFile={setDroppedFile}
+            downloadJobs={downloadJobs}
+            onRefreshJobs={loadDownloadJobs}
+            onRefreshProjects={loadProjects}
+            onNotify={notify}
+          />
         ) : (
           <ProjectHub
-            apiUrl={API_URL}
             projects={topLevelProjects}
             projectsRoot={projectsRoot}
             onOpenProject={handleOpenProject}
@@ -350,9 +336,27 @@ export default function App() {
         )}
       </div>
 
+      <StatusBar
+        currentProject={currentProject}
+        activeFolder={activeFolder}
+        projectsRoot={projectsRoot}
+        activeDownloadJobs={activeDownloadJobs}
+        health={health}
+      />
+
+      {/* Global URL Downloader Modal (also accessible inline via Studio Tools dock) */}
+      <DownloaderModal
+        open={downloaderOpen}
+        onClose={() => setDownloaderOpen(false)}
+        currentProject={currentProject}
+        projects={topLevelProjects}
+        projectsRootName={projectsRoot.name}
+        jobs={downloadJobs}
+        onRefreshJobs={loadDownloadJobs}
+      />
+
       {/* Preferences Modal */}
       <SettingsModal
-        apiUrl={API_URL}
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         onSaved={() => {
@@ -361,40 +365,21 @@ export default function App() {
           setSelectedFile(null)
           setProjectInUrl('', true)
           loadProjects()
+          notify('Projects storage folder updated', 'success')
         }}
       />
 
       {/* Update Status Popup */}
-      <dialog
-        ref={dialogRef}
+      <Modal
+        open={Boolean(updateDialog)}
         onClose={() => setUpdateDialog(null)}
-        onClick={(e) => {
-          if (e.target === dialogRef.current) setUpdateDialog(null)
-        }}
-        className="m-auto w-full max-w-xs rounded-[3px] border border-zinc-800 bg-zinc-900 text-zinc-100 p-0 shadow-2xl backdrop:bg-black/70"
+        title={updateDialog?.title || ''}
+        icon={updateDialog?.kind === 'error' ? AlertCircle : CheckCircle2}
+        maxWidth="max-w-xs"
       >
         {updateDialog && (
           <div className="p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                {updateDialog.kind === 'error' ? (
-                  <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-                ) : (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                )}
-                <span>{updateDialog.title}</span>
-              </div>
-              <button
-                onClick={() => setUpdateDialog(null)}
-                aria-label="Close"
-                className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
             <p className="text-xs text-zinc-300 leading-relaxed">{updateDialog.message}</p>
-
             <div className="flex justify-end pt-1">
               <button
                 onClick={() => setUpdateDialog(null)}
@@ -405,7 +390,9 @@ export default function App() {
             </div>
           </div>
         )}
-      </dialog>
+      </Modal>
+
+      <Toast toasts={toasts} onDismiss={dismissToast} />
     </div>
   )
 }

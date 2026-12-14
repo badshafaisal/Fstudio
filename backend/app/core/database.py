@@ -2,7 +2,7 @@ from contextlib import contextmanager
 import sqlite3
 from pathlib import Path
 from typing import Callable, Iterator
-from backend.core.config import resolve_path_value, settings
+from backend.app.core.config import resolve_path_value, settings
 
 
 def get_db_path() -> Path:
@@ -124,7 +124,7 @@ def delete_app_setting(key: str) -> None:
 
 
 def get_active_projects_dir() -> Path:
-    """Return the active projects root (SQLite preference override -> .env/default sibling folder)."""
+    """Return active projects root (SQLite preference override -> .env/default sibling folder)."""
     saved = get_app_setting("projects_root_dir", "").strip()
     if saved:
         return resolve_path_value(saved)

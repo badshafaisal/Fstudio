@@ -3,13 +3,10 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from fastapi import APIRouter, HTTPException
-import ctranslate2
-from backend.core.config import ROOT_DIR, settings
-from backend.core.database import get_db_path, get_schema_version
-from backend.features import LOADED_FEATURES
-
-router = APIRouter(prefix="/api/system", tags=["system"])
+from fastapi import HTTPException
+from backend.app.core.config import ROOT_DIR, settings
+from backend.app.core.database import get_db_path, get_schema_version
+from backend.app.shared.gpu_detect import active_compute_device, get_cuda_device_count, has_nvidia_gpu
 
 
 def _run_git(args: list[str], timeout: int = 20) -> subprocess.CompletedProcess[str]:
@@ -50,44 +47,20 @@ def _build_portable_tool_env() -> dict[str, str]:
     return env
 
 
-def _has_nvidia_gpu() -> bool:
-    if settings.resolved_compute_device == "cuda":
-        return True
-    if not shutil.which("nvidia-smi"):
-        return False
-    try:
-        res = subprocess.run(
-            ["nvidia-smi"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        return res.returncode == 0
-    except Exception:
-        return False
-
-
-@router.get("/health")
-def system_health() -> dict:
-    try:
-        cuda_count = ctranslate2.get_cuda_device_count()
-    except Exception:
-        cuda_count = 0
-
+def get_health_info(loaded_features: list[str]) -> dict:
     return {
         "status": "ok",
-        "compute_device": settings.resolved_compute_device,
+        "compute_device": active_compute_device(),
         "configured_compute_device": settings.compute_device,
-        "cuda_devices": cuda_count,
+        "cuda_devices": get_cuda_device_count(),
         "root_dir": str(ROOT_DIR),
         "database_ready": get_db_path().is_file(),
         "schema_version": get_schema_version(),
-        "loaded_features": LOADED_FEATURES,
+        "loaded_features": loaded_features,
     }
 
 
-@router.get("/update-status")
-def system_update_status() -> dict:
+def get_update_status() -> dict:
     if not shutil.which("git"):
         return {
             "git_available": False,
@@ -192,8 +165,7 @@ def system_update_status() -> dict:
     }
 
 
-@router.post("/update")
-def system_update() -> dict:
+def apply_git_update() -> dict:
     if not shutil.which("git"):
         raise HTTPException(status_code=400, detail="Git is not installed on this machine.")
 
@@ -256,7 +228,7 @@ def system_update() -> dict:
             raise HTTPException(status_code=500, detail=f"Failed to sync backend/requirements.txt: {(res.stderr or res.stdout).strip()}")
         synced.append("backend/requirements.txt")
 
-    if "backend/requirements-gpu.txt" in changed_set and _has_nvidia_gpu():
+    if "backend/requirements-gpu.txt" in changed_set and has_nvidia_gpu():
         if not uv_bin.is_file():
             raise HTTPException(status_code=500, detail="Portable uv binary not found in runtime/bin.")
         res = subprocess.run(

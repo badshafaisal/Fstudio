@@ -2,8 +2,8 @@ import os
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Resolve StudioOS root dynamically from env or relative to this file
-ROOT_DIR = Path(os.environ.get("STUDIO_ROOT") or Path(__file__).resolve().parents[2]).resolve()
+# Resolve StudioOS root dynamically from env or relative to backend/app/core/config.py (parents[3])
+ROOT_DIR = Path(os.environ.get("STUDIO_ROOT") or Path(__file__).resolve().parents[3]).resolve()
 
 
 def resolve_path_value(raw_path: str) -> Path:
@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     groq_api_key: str = ""
     openrouter_api_key: str = ""
+    download_proxy: str = ""
 
     model_config = SettingsConfigDict(
         env_file=str(ROOT_DIR / ".env"),

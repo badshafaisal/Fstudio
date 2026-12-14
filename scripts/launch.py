@@ -196,8 +196,8 @@ def main() -> int:
     signal.signal(signal.SIGINT, shutdown)
     signal.signal(signal.SIGTERM, shutdown)
 
-    if not (ROOT_DIR / "backend" / "main.py").is_file():
-        print("backend/main.py not found yet. Run with --check to verify setup.")
+    if not (ROOT_DIR / "backend" / "app" / "main.py").is_file():
+        print("backend/app/main.py not found yet. Run with --check to verify setup.")
         return 1
 
     print(f"Starting StudioOS Backend ({device.upper()}) at http://{host}:{backend_port} ...")
@@ -206,7 +206,7 @@ def main() -> int:
             sys.executable,
             "-m",
             "uvicorn",
-            "backend.main:app",
+            "backend.app.main:app",
             "--host",
             host,
             "--port",

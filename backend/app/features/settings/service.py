@@ -1,27 +1,15 @@
 import os
-import string
 from pathlib import Path
-from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
-from backend.core.config import ROOT_DIR, resolve_path_value, settings
-from backend.core.database import (
-    delete_app_setting,
-    get_active_projects_dir,
-    get_app_setting,
-    set_app_setting,
+import string
+from fastapi import HTTPException
+from backend.app.core.config import ROOT_DIR, resolve_path_value, settings
+from .repository import (
+    clear_projects_root,
+    get_saved_projects_root,
+    resolve_active_projects_root,
+    save_projects_root,
 )
-
-router = APIRouter(prefix="/api/settings", tags=["settings"])
-
-
-class UpdatePreferencesRequest(BaseModel):
-    projects_dir: str = ""
-    create_if_missing: bool = True
-
-
-class CreateDirectoryRequest(BaseModel):
-    parent_path: str
-    name: str
+from .schemas import CreateDirectoryRequest, UpdatePreferencesRequest
 
 
 def _verify_writable_directory(target: Path) -> None:
@@ -36,9 +24,9 @@ def _verify_writable_directory(target: Path) -> None:
         ) from exc
 
 
-def _build_preferences_payload() -> dict:
-    configured = get_app_setting("projects_root_dir", "").strip()
-    active = get_active_projects_dir()
+def get_preferences_payload() -> dict:
+    configured = get_saved_projects_root()
+    active = resolve_active_projects_root()
     return {
         "projects_dir": str(active),
         "projects_dir_name": active.name or str(active),
@@ -49,6 +37,49 @@ def _build_preferences_payload() -> dict:
         "studio_root": str(ROOT_DIR),
         "exists": active.is_dir(),
     }
+
+
+def update_preferences_service(payload: UpdatePreferencesRequest) -> dict:
+    raw = (payload.projects_dir or "").strip()
+
+    if not raw:
+        clear_projects_root()
+        target = resolve_active_projects_root()
+        if payload.create_if_missing:
+            try:
+                target.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Cannot create default projects folder '{target}': {exc}",
+                ) from exc
+        return get_preferences_payload()
+
+    target = resolve_path_value(raw)
+    if target.is_file():
+        raise HTTPException(status_code=400, detail="Selected path is a file, not a folder.")
+
+    if not target.exists():
+        if payload.create_if_missing:
+            try:
+                target.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Could not create directory '{target}': {exc}",
+                ) from exc
+        else:
+            raise HTTPException(status_code=404, detail=f"Directory does not exist: {target}")
+
+    if not target.is_dir():
+        raise HTTPException(status_code=400, detail="Selected path is not a valid directory.")
+
+    _verify_writable_directory(target)
+
+    expanded_input = Path(raw).expanduser()
+    stored_value = str(target) if expanded_input.is_absolute() else raw
+    save_projects_root(stored_value)
+    return get_preferences_payload()
 
 
 def _get_quick_roots() -> list[dict]:
@@ -81,67 +112,12 @@ def _get_quick_roots() -> list[dict]:
     return roots
 
 
-@router.get("/preferences")
-def get_preferences() -> dict:
-    return _build_preferences_payload()
-
-
-@router.put("/preferences")
-def update_preferences(payload: UpdatePreferencesRequest) -> dict:
-    raw = (payload.projects_dir or "").strip()
-
-    if not raw:
-        delete_app_setting("projects_root_dir")
-        target = get_active_projects_dir()
-        if payload.create_if_missing:
-            try:
-                target.mkdir(parents=True, exist_ok=True)
-            except OSError as exc:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Cannot create default projects folder '{target}': {exc}",
-                ) from exc
-        return _build_preferences_payload()
-
-    target = resolve_path_value(raw)
-    if target.is_file():
-        raise HTTPException(status_code=400, detail="Selected path is a file, not a folder.")
-
-    if not target.exists():
-        if payload.create_if_missing:
-            try:
-                target.mkdir(parents=True, exist_ok=True)
-            except OSError as exc:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Could not create directory '{target}': {exc}",
-                ) from exc
-        else:
-            raise HTTPException(status_code=404, detail=f"Directory does not exist: {target}")
-
-    if not target.is_dir():
-        raise HTTPException(status_code=400, detail="Selected path is not a valid directory.")
-
-    _verify_writable_directory(target)
-
-    # Preserve relative paths (e.g. ../StudioOS_Projects) for folder portability; store resolved for absolute paths
-    expanded_input = Path(raw).expanduser()
-    stored_value = str(target) if expanded_input.is_absolute() else raw
-    set_app_setting("projects_root_dir", stored_value)
-
-    return _build_preferences_payload()
-
-
-@router.get("/browse-dirs")
-def browse_directories(
-    path: str = Query(""),
-    show_hidden: bool = Query(False),
-) -> dict:
+def browse_directories_service(path: str = "", show_hidden: bool = False) -> dict:
     raw = (path or "").strip()
     if raw:
         current = resolve_path_value(raw)
     else:
-        active = get_active_projects_dir()
+        active = resolve_active_projects_root()
         current = active if active.is_dir() else (active.parent if active.parent.is_dir() else ROOT_DIR.parent)
 
     while not current.is_dir() and current.parent != current:
@@ -176,8 +152,7 @@ def browse_directories(
     }
 
 
-@router.post("/create-dir")
-def create_directory(payload: CreateDirectoryRequest) -> dict:
+def create_directory_service(payload: CreateDirectoryRequest) -> dict:
     parent = resolve_path_value(payload.parent_path)
     if not parent.is_dir():
         raise HTTPException(status_code=404, detail="Parent folder does not exist.")
