@@ -1,11 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  AlertCircle,
-  CheckCircle2,
   Download,
   FileAudio,
   Film,
-  Loader2,
   Sparkles,
   Subtitles,
   UploadCloud,
@@ -13,6 +10,8 @@ import {
   X,
 } from 'lucide-react'
 import { API_URL } from '../../api/client.js'
+import { ToolDeckShell } from '../../components/layout'
+import { Alert, Badge, Button, DropZone, IconButton, Select } from '../../components/ui'
 import { DownloaderPanel } from '../downloader/DownloaderModal.jsx'
 import GlobalInboxDeck from '../inbox/GlobalInboxDeck.jsx'
 
@@ -90,7 +89,7 @@ export default function ToolDropDeck({
     }
   }, [droppedFile])
 
-  // Media Bin mode takes ZERO top space — previews open in the draggable FloatingPreviewModal!
+  // Media Bin takes ZERO top space — previews open in the draggable FloatingPreviewModal
   if (activeTool === 'media_bin') {
     return null
   }
@@ -160,22 +159,12 @@ export default function ToolDropDeck({
   // 1. Ultra-Compact Side-by-Side URL Downloader Bar
   if (activeTool === 'downloader') {
     return (
-      <section className="rounded-[3px] border border-zinc-800 bg-zinc-900/70 px-3 py-2.5 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-200">
-            <Download className="w-3.5 h-3.5 text-sky-400" />
-            <span>URL Downloader</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => onSelectTool('media_bin')}
-            className="text-zinc-500 hover:text-zinc-200 cursor-pointer"
-            title="Hide downloader bar"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
+      <ToolDeckShell
+        title="URL Downloader"
+        icon={Download}
+        iconClassName="text-info"
+        onClose={() => onSelectTool('media_bin')}
+      >
         <DownloaderPanel
           currentProject={currentProject}
           projects={projects}
@@ -185,11 +174,11 @@ export default function ToolDropDeck({
           compact
           autoFocus
         />
-      </section>
+      </ToolDeckShell>
     )
   }
 
-  // 1.5 Global Downloads Watch Folder (Accessible from every project!)
+  // 1.5 Global Downloads Watch Folder
   if (activeTool === 'global_inbox') {
     return (
       <GlobalInboxDeck
@@ -204,61 +193,48 @@ export default function ToolDropDeck({
     )
   }
 
-  // 2. Compact Single-Bar Video -> Audio Converter (Drag & Drop from Gallery!)
+  // 2. Compact Single-Bar Video -> Audio Converter
   if (activeTool === 'video_to_audio') {
     return (
-      <section
+      <ToolDeckShell
+        title="Video → Audio"
+        subtitle="· Drop any video card here"
+        icon={FileAudio}
+        iconClassName="text-warning"
+        dropActive={dragActive}
+        onClose={() => onSelectTool('media_bin')}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`rounded-[3px] border px-3 py-2.5 space-y-2 transition-colors ${
-          dragActive
-            ? 'border-emerald-500 bg-emerald-950/25'
-            : 'border-zinc-800 bg-zinc-900/70'
-        }`}
       >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-200">
-            <FileAudio className="w-3.5 h-3.5 text-amber-400" />
-            <span>Video → Audio</span>
-            <span className="font-normal text-zinc-500">· Drop any video card here</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => onSelectTool('media_bin')}
-            className="text-zinc-500 hover:text-zinc-200 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            className={`flex-1 min-w-[200px] px-2.5 py-1.5 rounded-[2px] border border-dashed flex items-center justify-between gap-2 ${
-              dragActive ? 'border-emerald-400 bg-emerald-950/40' : 'border-zinc-700 bg-zinc-950'
-            }`}
+          <DropZone
+            active={dragActive}
+            className="flex-1 min-w-[200px] px-2.5 py-1.5 flex items-center justify-between gap-2"
           >
             {audioSource ? (
               <div className="flex items-center gap-1.5 min-w-0">
-                <Film className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                <span className="text-xs text-zinc-200 truncate">{audioSource.name}</span>
-                <button
-                  type="button"
+                <Film className="w-3.5 h-3.5 text-info shrink-0" />
+                <span className="text-xs text-ink truncate">{audioSource.name}</span>
+                <IconButton
+                  variant="ghost"
+                  size="xs"
                   onClick={() => setAudioSource(null)}
-                  className="text-zinc-500 hover:text-zinc-200 cursor-pointer shrink-0"
+                  className="shrink-0"
                 >
                   <X className="w-3 h-3" />
-                </button>
+                </IconButton>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 text-xs text-zinc-500">
+              <div className="flex items-center gap-1.5 text-xs text-ink-muted">
                 <UploadCloud className="w-3.5 h-3.5" />
                 <span>Drop video here</span>
               </div>
             )}
 
             {projectVideos.length > 0 && (
-              <select
+              <Select
+                size="xs"
                 value={audioSource?.path || ''}
                 onChange={(e) => {
                   const match = projectVideos.find((v) => v.path === e.target.value)
@@ -266,7 +242,7 @@ export default function ToolDropDeck({
                   setAudioResult(null)
                   setAudioError('')
                 }}
-                className="max-w-[160px] px-1.5 py-0.5 rounded-[2px] border border-zinc-800 bg-zinc-900 text-[11px] text-zinc-300"
+                className="max-w-[160px]"
               >
                 <option value="">Pick clip...</option>
                 {projectVideos.map((v) => (
@@ -274,63 +250,47 @@ export default function ToolDropDeck({
                     {v.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
-          </div>
+          </DropZone>
 
-          <select
-            value={audioFormat}
-            onChange={(e) => setAudioFormat(e.target.value)}
-            className="px-2 py-1.5 rounded-[2px] border border-zinc-700 bg-zinc-950 text-xs text-zinc-100"
-          >
+          <Select value={audioFormat} onChange={(e) => setAudioFormat(e.target.value)}>
             <option value="audio_wav">WAV 48kHz</option>
             <option value="audio_mp3">MP3</option>
-          </select>
+          </Select>
 
-          <select
-            value={audioTarget}
-            onChange={(e) => setAudioTarget(e.target.value)}
-            className="px-2 py-1.5 rounded-[2px] border border-zinc-700 bg-zinc-950 text-xs text-zinc-100"
-          >
+          <Select value={audioTarget} onChange={(e) => setAudioTarget(e.target.value)}>
             {audioFolders.map((f) => (
               <option key={f.path} value={f.path}>
                 📁 {f.label}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="md"
+            icon={FileAudio}
+            loading={convertingAudio}
             onClick={handleConvertVideoToAudio}
             disabled={convertingAudio || !audioSource}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] border border-emerald-600/70 bg-emerald-600/20 hover:bg-emerald-600/30 disabled:opacity-50 text-xs font-medium text-emerald-300 shrink-0 cursor-pointer"
+            className="shrink-0"
           >
-            {convertingAudio ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <FileAudio className="w-3.5 h-3.5" />
-            )}
-            <span>{convertingAudio ? 'Extracting...' : 'Extract'}</span>
-          </button>
+            {convertingAudio ? 'Extracting...' : 'Extract'}
+          </Button>
         </div>
 
-        {(audioResult || audioError) && (
-          <div className="text-[11px]">
-            {audioResult && (
-              <span className="inline-flex items-center gap-1 text-emerald-400">
-                <CheckCircle2 className="w-3 h-3" />
-                Saved: {audioResult.output_file}
-              </span>
-            )}
-            {audioError && (
-              <span className="inline-flex items-center gap-1 text-red-400">
-                <AlertCircle className="w-3 h-3" />
-                {audioError}
-              </span>
-            )}
-          </div>
+        {audioResult && (
+          <Alert tone="success" compact>
+            Saved: {audioResult.output_file}
+          </Alert>
         )}
-      </section>
+        {audioError && (
+          <Alert tone="error" compact>
+            {audioError}
+          </Alert>
+        )}
+      </ToolDeckShell>
     )
   }
 
@@ -339,55 +299,43 @@ export default function ToolDropDeck({
     subtitles: {
       title: 'Subtitle Studio (Step 13)',
       icon: Subtitles,
-      accent: 'text-emerald-400',
+      accent: 'text-accent',
       desc: 'Drop a video/audio clip — Whisper transcription + 16:9 WYSIWYG + Alpha .mov export mounts here.',
     },
     image_gen: {
       title: 'Image Generator',
       icon: Wand2,
-      accent: 'text-purple-400',
+      accent: 'text-purple',
       desc: 'Generate thumbnails & visual assets directly into 04_Images_and_Thumbnails/.',
     },
     ai_chat: {
       title: 'AI Script Agent (Step 14)',
       icon: Sparkles,
-      accent: 'text-pink-400',
+      accent: 'text-pink',
       desc: 'Gemini / Groq / OpenRouter chat with sandboxed project file tools mounts here.',
     },
   }[activeTool]
 
   if (!meta) return null
-  const Icon = meta.icon
 
   return (
-    <section
+    <ToolDeckShell
+      title={meta.title}
+      subtitle={meta.desc}
+      icon={meta.icon}
+      iconClassName={meta.accent}
+      dropActive={dragActive}
+      onClose={() => onSelectTool('media_bin')}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`rounded-[3px] border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 transition-colors ${
-        dragActive ? 'border-emerald-500 bg-emerald-950/25' : 'border-zinc-800 bg-zinc-900/70'
-      }`}
-    >
-      <div className="flex items-center gap-2 min-w-0">
-        <Icon className={`w-3.5 h-3.5 shrink-0 ${meta.accent}`} />
-        <span className="text-xs font-semibold text-zinc-200 shrink-0">{meta.title}</span>
-        <span className="text-[11px] text-zinc-500 truncate">{meta.desc}</span>
-      </div>
-
-      <div className="flex items-center gap-2 shrink-0">
-        {droppedFile && (
-          <span className="px-2 py-0.5 rounded-[2px] border border-emerald-800 bg-emerald-950/50 text-[11px] font-mono text-emerald-300">
+      headerExtra={
+        droppedFile ? (
+          <Badge tone="accent" mono size="sm">
             {droppedFile.name}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={() => onSelectTool('media_bin')}
-          className="text-zinc-500 hover:text-zinc-200 cursor-pointer"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
-    </section>
+          </Badge>
+        ) : null
+      }
+    />
   )
 }

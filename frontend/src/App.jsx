@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import { API_URL } from './api/client.js'
-import TopHeader from './components/layout/TopHeader.jsx'
-import StatusBar from './components/layout/StatusBar.jsx'
-import Modal from './components/ui/Modal.jsx'
-import Toast from './components/ui/Toast.jsx'
+import { useTheme } from './hooks/useTheme.js'
+import { AppShell, StatusBar, TopHeader } from './components/layout'
+import { Button, Modal, Toast } from './components/ui'
 import ToolsSidebar from './features/tools/ToolsSidebar.jsx'
 import ProjectHub from './features/projects/ProjectHub.jsx'
 import ProjectWorkspace from './features/projects/ProjectWorkspace.jsx'
@@ -52,6 +51,7 @@ function findFileInNodes(nodes = [], targetPath) {
 }
 
 export default function App() {
+  const { theme, setTheme } = useTheme()
   const initialProject = getProjectFromUrl()
   const [health, setHealth] = useState(null)
   const [updateInfo, setUpdateInfo] = useState(null)
@@ -275,35 +275,49 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-hidden">
-      <TopHeader
-        currentProject={currentProject}
-        activeFolder={activeFolder}
-        selectedFile={selectedFile}
-        projectsRoot={projectsRoot}
-        activeDownloadJobs={activeDownloadJobs}
-        health={health}
-        onBackToHub={handleBackToHub}
-        onOpenDownloader={() => setDownloaderOpen(true)}
-      />
-
-      <div className="flex-1 flex overflow-hidden">
-        <ToolsSidebar
-          currentProject={currentProject}
-          projectsCount={topLevelProjects.length}
-          projectsRoot={projectsRoot}
-          activeTool={activeTool}
-          onSelectTool={setActiveTool}
-          onBackToHub={handleBackToHub}
-          updateInfo={updateInfo}
-          updating={updating}
-          onUpdate={handleUpdate}
-          onOpenSettings={() => setSettingsOpen(true)}
-        />
-
+    <>
+      <AppShell
+        header={
+          <TopHeader
+            currentProject={currentProject}
+            activeFolder={activeFolder}
+            selectedFile={selectedFile}
+            projectsRoot={projectsRoot}
+            activeDownloadJobs={activeDownloadJobs}
+            health={health}
+            theme={theme}
+            onChangeTheme={setTheme}
+            onBackToHub={handleBackToHub}
+            onOpenDownloader={() => setDownloaderOpen(true)}
+          />
+        }
+        sidebar={
+          <ToolsSidebar
+            currentProject={currentProject}
+            projectsCount={topLevelProjects.length}
+            projectsRoot={projectsRoot}
+            activeTool={activeTool}
+            onSelectTool={setActiveTool}
+            onBackToHub={handleBackToHub}
+            updateInfo={updateInfo}
+            updating={updating}
+            onUpdate={handleUpdate}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
+        }
+        footer={
+          <StatusBar
+            currentProject={currentProject}
+            activeFolder={activeFolder}
+            projectsRoot={projectsRoot}
+            activeDownloadJobs={activeDownloadJobs}
+            health={health}
+          />
+        }
+      >
         {!treeLoaded && activeProjectPath ? (
           <main className="flex-1 p-6 flex items-center justify-center">
-            <p className="text-xs text-zinc-500">Loading project...</p>
+            <p className="text-xs text-ink-muted">Loading project...</p>
           </main>
         ) : currentProject ? (
           <ProjectWorkspace
@@ -334,17 +348,9 @@ export default function App() {
             onOpenSettings={() => setSettingsOpen(true)}
           />
         )}
-      </div>
+      </AppShell>
 
-      <StatusBar
-        currentProject={currentProject}
-        activeFolder={activeFolder}
-        projectsRoot={projectsRoot}
-        activeDownloadJobs={activeDownloadJobs}
-        health={health}
-      />
-
-      {/* Global URL Downloader Modal (also accessible inline via Studio Tools dock) */}
+      {/* Global URL Downloader Modal */}
       <DownloaderModal
         open={downloaderOpen}
         onClose={() => setDownloaderOpen(false)}
@@ -355,10 +361,12 @@ export default function App() {
         onRefreshJobs={loadDownloadJobs}
       />
 
-      {/* Preferences Modal */}
+      {/* Preferences & Appearance Modal */}
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
+        theme={theme}
+        onChangeTheme={setTheme}
         onSaved={(updatedPrefs) => {
           setInboxVersion((v) => v + 1)
           const projectsDirChanged =
@@ -382,24 +390,22 @@ export default function App() {
         onClose={() => setUpdateDialog(null)}
         title={updateDialog?.title || ''}
         icon={updateDialog?.kind === 'error' ? AlertCircle : CheckCircle2}
+        iconClassName={updateDialog?.kind === 'error' ? 'text-danger' : 'text-accent'}
         maxWidth="max-w-xs"
       >
         {updateDialog && (
           <div className="p-4 space-y-3">
-            <p className="text-xs text-zinc-300 leading-relaxed">{updateDialog.message}</p>
+            <p className="text-xs text-ink-2 leading-relaxed">{updateDialog.message}</p>
             <div className="flex justify-end pt-1">
-              <button
-                onClick={() => setUpdateDialog(null)}
-                className="px-3 py-1.5 rounded-[2px] border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-100 cursor-pointer"
-              >
+              <Button variant="secondary" size="md" onClick={() => setUpdateDialog(null)}>
                 OK
-              </button>
+              </Button>
             </div>
           </div>
         )}
       </Modal>
 
       <Toast toasts={toasts} onDismiss={dismissToast} />
-    </div>
+    </>
   )
 }

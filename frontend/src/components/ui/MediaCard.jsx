@@ -1,0 +1,164 @@
+import { GripVertical, Pencil, Trash2 } from 'lucide-react'
+import { formatBytes } from '../../api/client.js'
+
+const STAGE_HEIGHT_PX = 124
+const WIDE_RATIO = 16 / 9
+
+export function justifiedCardStyle(ratio = WIDE_RATIO) {
+  const safeRatio =
+    Number.isFinite(ratio) && ratio > 0 ? Math.max(0.55, Math.min(2.1, ratio)) : WIDE_RATIO
+  const basis = Math.max(96, Math.round(STAGE_HEIGHT_PX * safeRatio))
+  const maxWidth = Math.round(basis * 1.48)
+  return {
+    flexGrow: Number(safeRatio.toFixed(2)),
+    flexShrink: 1,
+    flexBasis: `${basis}px`,
+    minWidth: `${Math.min(basis, 92)}px`,
+    maxWidth: `${maxWidth}px`,
+    height: 'var(--card-total-h)',
+  }
+}
+
+export function attachMiniDragGhost(e, item) {
+  try {
+    const style = getComputedStyle(document.documentElement)
+    const ghost = document.createElement('div')
+    ghost.style.position = 'fixed'
+    ghost.style.top = '-9999px'
+    ghost.style.left = '-9999px'
+    ghost.style.pointerEvents = 'none'
+    ghost.style.display = 'inline-flex'
+    ghost.style.alignItems = 'center'
+    ghost.style.gap = '6px'
+    ghost.style.maxWidth = '136px'
+    ghost.style.padding = '4px 8px'
+    ghost.style.borderRadius = style.getPropertyValue('--radius-xs') || '2px'
+    ghost.style.background = style.getPropertyValue('--bg-overlay') || 'rgba(24,24,27,0.8)'
+    ghost.style.border = `1px solid ${style.getPropertyValue('--accent-border') || '#10b981'}`
+    ghost.style.color = style.getPropertyValue('--text-primary') || '#f4f4f5'
+    ghost.style.fontSize = '10px'
+    ghost.style.fontFamily = 'ui-sans-serif, system-ui, sans-serif'
+    ghost.style.whiteSpace = 'nowrap'
+    ghost.style.overflow = 'hidden'
+    ghost.style.textOverflow = 'ellipsis'
+    ghost.style.opacity = '0.78'
+    ghost.style.boxShadow = style.getPropertyValue('--shadow-md') || '0 4px 12px rgba(0,0,0,0.4)'
+
+    const dot = document.createElement('span')
+    dot.style.width = '6px'
+    dot.style.height = '6px'
+    dot.style.borderRadius = '9999px'
+    dot.style.flexShrink = '0'
+    const colorVar =
+      item.type === 'folder'
+        ? '--accent'
+        : item.kind === 'video'
+        ? '--info'
+        : item.kind === 'audio'
+        ? '--warning'
+        : item.kind === 'image'
+        ? '--purple'
+        : '--text-muted'
+    dot.style.background = style.getPropertyValue(colorVar) || '#34d399'
+
+    const label = document.createElement('span')
+    label.textContent = item.name
+    label.style.overflow = 'hidden'
+    label.style.textOverflow = 'ellipsis'
+
+    ghost.appendChild(dot)
+    ghost.appendChild(label)
+    document.body.appendChild(ghost)
+    e.dataTransfer.setDragImage(ghost, 14, 12)
+    requestAnimationFrame(() => ghost.remove())
+  } catch {
+    // Fallback to browser default ghost
+  }
+}
+
+export default function MediaCard({
+  item,
+  ratio = WIDE_RATIO,
+  selected = false,
+  dragging = false,
+  topLeftBadges = null,
+  footerIcon = null,
+  hideSize = false,
+  onClick,
+  onRename,
+  onDelete,
+  onDragStart,
+  onDragEnd,
+  stageClassName = 'bg-input',
+  stageProps = {},
+  children,
+}) {
+  return (
+    <div
+      draggable
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onClick={onClick}
+      style={justifiedCardStyle(ratio)}
+      className={`group studio-card overflow-hidden cursor-pointer flex flex-col ${
+        dragging ? 'opacity-35 scale-95' : ''
+      } ${selected ? 'studio-card-selected' : ''}`}
+    >
+      {/* Uniform Fixed-Height Media Stage */}
+      <div
+        style={{ height: 'var(--card-stage-h)' }}
+        className={`relative w-full shrink-0 overflow-hidden ${stageClassName}`}
+        {...stageProps}
+      >
+        {children}
+
+        {topLeftBadges && (
+          <div className="absolute top-1 left-1 flex items-center gap-1 pointer-events-none">
+            {topLeftBadges}
+          </div>
+        )}
+
+        {(onRename || onDelete) && (
+          <div className="absolute top-1 right-1 hidden group-hover:flex items-center gap-0.5">
+            {onRename && (
+              <button
+                type="button"
+                onClick={onRename}
+                title="Rename"
+                className="studio-btn studio-btn-subtle p-1 hover:!text-info"
+              >
+                <Pencil className="w-2.5 h-2.5" />
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                onClick={onDelete}
+                title="Delete"
+                className="studio-btn studio-btn-subtle p-1 hover:!text-danger"
+              >
+                <Trash2 className="w-2.5 h-2.5" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Uniform Fixed-Height Card Footer */}
+      <div
+        style={{ height: 'var(--card-footer-h)' }}
+        className="shrink-0 px-1.5 flex items-center justify-between gap-1 bg-surface border-t border-line-subtle"
+      >
+        <div className="flex items-center gap-1 min-w-0">
+          {footerIcon || <GripVertical className="w-2.5 h-2.5 text-ink-muted shrink-0" />}
+          <span className="text-[11px] text-ink truncate" title={item.name}>
+            {item.name}
+          </span>
+        </div>
+        {!hideSize && (
+          <span className="text-[9px] text-ink-muted shrink-0">{formatBytes(item.size)}</span>
+        )}
+      </div>
+    </div>
+  )
+}

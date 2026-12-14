@@ -7,13 +7,22 @@ import {
   FolderOpen,
   FolderPlus,
   HardDrive,
+  Palette,
   RefreshCw,
   Settings,
 } from 'lucide-react'
 import { API_URL } from '../../api/client.js'
-import Modal from '../../components/ui/Modal.jsx'
+import {
+  Alert,
+  Button,
+  Checkbox,
+  IconButton,
+  Input,
+  Modal,
+  ThemeSwitcher,
+} from '../../components/ui'
 
-export default function SettingsModal({ open, onClose, onSaved }) {
+export default function SettingsModal({ open, onClose, onSaved, theme, onChangeTheme }) {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [prefs, setPrefs] = useState(null)
@@ -150,172 +159,180 @@ export default function SettingsModal({ open, onClose, onSaved }) {
       <form onSubmit={handleSave} className="flex flex-col overflow-hidden">
         <div className="p-4 space-y-4 overflow-y-auto">
           {loading ? (
-            <div className="py-8 text-center text-xs text-zinc-400">Loading preferences...</div>
+            <div className="py-8 text-center text-xs text-ink-muted">Loading preferences...</div>
           ) : (
             <>
+              {/* 0. Appearance / Theme */}
+              {onChangeTheme && (
+                <div className="pb-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <label className="text-xs font-medium text-ink inline-flex items-center gap-1.5">
+                      <Palette className="w-3.5 h-3.5 text-accent" />
+                      <span>Appearance &amp; Theme</span>
+                    </label>
+                    <p className="text-[11px] text-ink-muted">
+                      Instant Dark, Light, or warm Eye Care mode across the entire studio
+                    </p>
+                  </div>
+                  <ThemeSwitcher theme={theme} onChange={onChangeTheme} showLabels />
+                </div>
+              )}
+
               {/* 1. Projects Storage Folder */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-medium text-zinc-200">
-                    Projects Storage Folder
-                  </label>
-                  <span className="text-[11px] text-zinc-500">Where all projects are saved</span>
+                  <label className="text-xs font-medium text-ink">Projects Storage Folder</label>
+                  <span className="text-[11px] text-ink-muted">Where all projects are saved</span>
                 </div>
 
                 {prefs && (
-                  <div className="rounded-[2px] border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-[11px] text-zinc-400 flex items-center gap-2">
-                    <span className="text-zinc-500 shrink-0">Active:</span>
-                    <span className="font-mono text-emerald-400 truncate" title={prefs.projects_dir}>
+                  <div className="rounded-[var(--radius-xs)] border border-line bg-input px-2.5 py-1.5 text-[11px] text-ink-2 flex items-center gap-2">
+                    <span className="text-ink-muted shrink-0">Active:</span>
+                    <span className="font-mono text-accent truncate" title={prefs.projects_dir}>
                       {prefs.projects_dir}
                     </span>
                   </div>
                 )}
 
                 <div className="flex gap-2">
-                  <input
+                  <Input
+                    mono
                     type="text"
                     value={projectsInput}
                     onChange={(e) => setProjectsInput(e.target.value)}
                     placeholder="../StudioOS_Projects or any folder path"
-                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-[2px] border border-zinc-700 bg-zinc-950 text-xs font-mono text-zinc-100 focus:outline-none focus:border-emerald-500"
+                    className="flex-1 min-w-0"
                   />
-                  <button
-                    type="button"
+                  <Button
+                    variant={browserTarget === 'projects' ? 'primary' : 'secondary'}
+                    size="md"
+                    icon={FolderOpen}
+                    iconClassName="text-warning"
                     onClick={() => handleToggleBrowser('projects')}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] border text-xs shrink-0 cursor-pointer ${
-                      browserTarget === 'projects'
-                        ? 'border-emerald-600/70 bg-emerald-600/20 text-emerald-300'
-                        : 'border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-200'
-                    }`}
+                    className="shrink-0"
                   >
-                    <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
                     {browserTarget === 'projects' ? 'Hide' : 'Browse'}
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-zinc-500">Presets:</span>
-                  <button
-                    type="button"
+                  <span className="text-[11px] text-ink-muted">Presets:</span>
+                  <Button
+                    variant="subtle"
+                    size="xs"
                     onClick={() => setProjectsInput('../StudioOS_Projects')}
-                    className="px-2 py-0.5 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-[11px] text-zinc-300 cursor-pointer"
                   >
                     Beside StudioOS (Default)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setProjectsInput('./projects')}
-                    className="px-2 py-0.5 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-[11px] text-zinc-300 cursor-pointer"
-                  >
+                  </Button>
+                  <Button variant="subtle" size="xs" onClick={() => setProjectsInput('./projects')}>
                     Inside StudioOS
-                  </button>
+                  </Button>
                 </div>
               </div>
 
-              {/* 2. Global Downloads / Watch Folder (Accessible Across All Projects!) */}
-              <div className="pt-3 border-t border-zinc-800 space-y-2">
+              {/* 2. Global Downloads / Watch Folder */}
+              <div className="pt-3 border-t border-line space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-medium text-zinc-200 inline-flex items-center gap-1.5">
-                    <FolderDown className="w-3.5 h-3.5 text-sky-400" />
+                  <label className="text-xs font-medium text-ink inline-flex items-center gap-1.5">
+                    <FolderDown className="w-3.5 h-3.5 text-info" />
                     <span>Global Downloads / Watch Folder</span>
                   </label>
-                  <span className="text-[11px] text-zinc-500">Shared across every project</span>
+                  <span className="text-[11px] text-ink-muted">Shared across every project</span>
                 </div>
 
                 {prefs && (
-                  <div className="rounded-[2px] border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-[11px] text-zinc-400 flex items-center gap-2">
-                    <span className="text-zinc-500 shrink-0">Watching:</span>
-                    <span className="font-mono text-sky-400 truncate" title={prefs.global_inbox_dir}>
+                  <div className="rounded-[var(--radius-xs)] border border-line bg-input px-2.5 py-1.5 text-[11px] text-ink-2 flex items-center gap-2">
+                    <span className="text-ink-muted shrink-0">Watching:</span>
+                    <span className="font-mono text-info truncate" title={prefs.global_inbox_dir}>
                       {prefs.global_inbox_dir}
                     </span>
                   </div>
                 )}
 
                 <div className="flex gap-2">
-                  <input
+                  <Input
+                    mono
                     type="text"
                     value={inboxInput}
                     onChange={(e) => setInboxInput(e.target.value)}
                     placeholder="e.g. ~/Downloads or D:\Downloads"
-                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-[2px] border border-zinc-700 bg-zinc-950 text-xs font-mono text-zinc-100 focus:outline-none focus:border-sky-500"
+                    className="flex-1 min-w-0"
                   />
-                  <button
-                    type="button"
+                  <Button
+                    variant={browserTarget === 'inbox' ? 'info' : 'secondary'}
+                    size="md"
+                    icon={FolderOpen}
+                    iconClassName="text-info"
                     onClick={() => handleToggleBrowser('inbox')}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] border text-xs shrink-0 cursor-pointer ${
-                      browserTarget === 'inbox'
-                        ? 'border-sky-600/70 bg-sky-600/20 text-sky-300'
-                        : 'border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-200'
-                    }`}
+                    className="shrink-0"
                   >
-                    <FolderOpen className="w-3.5 h-3.5 text-sky-400" />
                     {browserTarget === 'inbox' ? 'Hide' : 'Browse'}
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-zinc-500">Preset:</span>
-                  <button
-                    type="button"
+                  <span className="text-[11px] text-ink-muted">Preset:</span>
+                  <Button
+                    variant="subtle"
+                    size="xs"
                     onClick={() => setInboxInput(prefs?.default_downloads_dir || '')}
-                    className="px-2 py-0.5 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-[11px] text-zinc-300 cursor-pointer"
                   >
                     PC Downloads Folder (Auto)
-                  </button>
+                  </Button>
                 </div>
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs text-zinc-400 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={createIfMissing}
-                  onChange={(e) => setCreateIfMissing(e.target.checked)}
-                  className="accent-emerald-500"
-                />
-                <span>Create folder automatically if it does not exist</span>
-              </label>
+              <Checkbox
+                label="Create folder automatically if it does not exist"
+                checked={createIfMissing}
+                onChange={(e) => setCreateIfMissing(e.target.checked)}
+              />
 
-              {/* Built-in Cross-Platform OS Folder Browser */}
+              {/* Cross-Platform OS Folder Browser */}
               {browserTarget && (
-                <div className="rounded-[3px] border border-zinc-800 bg-zinc-950 overflow-hidden">
-                  <div className="px-2.5 py-1.5 border-b border-zinc-800 bg-zinc-900/70 text-[11px] text-zinc-300 flex items-center justify-between">
+                <div className="rounded-[var(--radius-sm)] border border-line bg-input overflow-hidden studio-animate-deck">
+                  <div className="px-2.5 py-1.5 border-b border-line bg-panel text-[11px] text-ink-2 flex items-center justify-between">
                     <span>
                       Selecting:{' '}
-                      <strong className={browserTarget === 'inbox' ? 'text-sky-300' : 'text-emerald-300'}>
-                        {browserTarget === 'inbox' ? 'Global Downloads Folder' : 'Projects Storage Folder'}
+                      <strong className={browserTarget === 'inbox' ? 'text-info' : 'text-accent'}>
+                        {browserTarget === 'inbox'
+                          ? 'Global Downloads Folder'
+                          : 'Projects Storage Folder'}
                       </strong>
                     </span>
                   </div>
 
                   {browseData?.quick_roots?.length > 0 && (
-                    <div className="px-2.5 py-2 border-b border-zinc-800/80 flex flex-wrap items-center gap-1.5 bg-zinc-900/40">
-                      <HardDrive className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                    <div className="px-2.5 py-2 border-b border-line-subtle flex flex-wrap items-center gap-1.5 bg-surface">
+                      <HardDrive className="w-3.5 h-3.5 text-ink-muted shrink-0" />
                       {browseData.quick_roots.map((root) => (
-                        <button
+                        <Button
                           key={root.path}
-                          type="button"
+                          variant="subtle"
+                          size="xs"
                           onClick={() => loadDirectory(root.path)}
-                          className="px-2 py-0.5 rounded-[2px] border border-zinc-800 bg-zinc-950 hover:border-zinc-600 text-[11px] text-zinc-300 cursor-pointer"
                         >
                           {root.label}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   )}
 
-                  <div className="px-2.5 py-2 border-b border-zinc-800 flex items-center justify-between gap-2">
+                  <div className="px-2.5 py-2 border-b border-line flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => browseData?.parent_path && loadDirectory(browseData.parent_path)}
+                      <IconButton
+                        variant="secondary"
+                        size="xs"
+                        onClick={() =>
+                          browseData?.parent_path && loadDirectory(browseData.parent_path)
+                        }
                         disabled={!browseData?.parent_path || browsing}
                         title="Parent folder"
-                        className="p-1 rounded-[2px] border border-zinc-800 bg-zinc-900 hover:border-zinc-700 disabled:opacity-40 text-zinc-300 cursor-pointer"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
-                      </button>
+                      </IconButton>
                       <span
-                        className="text-[11px] font-mono text-zinc-300 truncate"
+                        className="text-[11px] font-mono text-ink-2 truncate"
                         title={browseData?.current_path || ''}
                       >
                         {browseData?.current_path || '...'}
@@ -323,41 +340,45 @@ export default function SettingsModal({ open, onClose, onSaved }) {
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        icon={FolderPlus}
+                        iconClassName="w-3 h-3 text-accent"
                         onClick={handleCreateSubfolder}
                         disabled={!browseData?.current_path || browsing}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] border border-zinc-800 bg-zinc-900 hover:border-zinc-700 text-[11px] text-zinc-300 cursor-pointer"
                       >
-                        <FolderPlus className="w-3 h-3 text-emerald-400" />
                         New
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="xs"
+                        icon={Check}
+                        iconClassName="w-3 h-3"
                         onClick={() => handleSelectBrowsedFolder(browseData?.current_path)}
                         disabled={!browseData?.current_path}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] border border-emerald-600/60 bg-emerald-600/20 hover:bg-emerald-600/30 text-[11px] text-emerald-300 cursor-pointer"
                       >
-                        <Check className="w-3 h-3" />
                         Use This Folder
-                      </button>
+                      </Button>
                     </div>
                   </div>
 
                   {browseError && (
-                    <div className="px-3 py-2 text-xs text-red-400 bg-red-950/30 border-b border-zinc-800">
-                      {browseError}
+                    <div className="p-2 border-b border-line">
+                      <Alert tone="error" compact>
+                        {browseError}
+                      </Alert>
                     </div>
                   )}
 
                   <div className="max-h-48 overflow-y-auto p-1.5 space-y-0.5">
                     {browsing ? (
-                      <div className="py-6 flex items-center justify-center gap-2 text-xs text-zinc-500">
+                      <div className="py-6 flex items-center justify-center gap-2 text-xs text-ink-muted">
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                         <span>Loading folders...</span>
                       </div>
                     ) : browseData?.folders?.length === 0 ? (
-                      <div className="py-6 text-center text-xs text-zinc-500">
+                      <div className="py-6 text-center text-xs text-ink-muted">
                         No subfolders here. Click &ldquo;Use This Folder&rdquo; to select it.
                       </div>
                     ) : (
@@ -366,9 +387,9 @@ export default function SettingsModal({ open, onClose, onSaved }) {
                           key={folder.path}
                           type="button"
                           onClick={() => loadDirectory(folder.path)}
-                          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[2px] text-left text-xs text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100 cursor-pointer"
+                          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[var(--radius-xs)] text-left text-xs text-ink-2 hover:bg-hover hover:text-ink cursor-pointer transition-colors"
                         >
-                          <Folder className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <Folder className="w-3.5 h-3.5 text-accent shrink-0" />
                           <span className="truncate">{folder.name}</span>
                         </button>
                       ))
@@ -377,30 +398,24 @@ export default function SettingsModal({ open, onClose, onSaved }) {
                 </div>
               )}
 
-              {error && (
-                <div className="rounded-[2px] border border-red-900/70 bg-red-950/40 px-3 py-2 text-xs text-red-300">
-                  {error}
-                </div>
-              )}
+              {error && <Alert tone="error">{error}</Alert>}
             </>
           )}
         </div>
 
-        <div className="px-4 py-3 border-t border-zinc-800 flex items-center justify-end gap-2 shrink-0 bg-zinc-950/40">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-1.5 rounded-[2px] border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 cursor-pointer"
-          >
+        <div className="px-4 py-3 border-t border-line flex items-center justify-end gap-2 shrink-0 bg-panel">
+          <Button variant="secondary" size="md" onClick={onClose}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
+            variant="primary"
+            size="md"
+            loading={saving}
             disabled={saving || loading}
-            className="px-3 py-1.5 rounded-[2px] border border-emerald-600/70 bg-emerald-600/20 hover:bg-emerald-600/30 disabled:opacity-50 text-xs font-medium text-emerald-300 cursor-pointer"
           >
             {saving ? 'Saving...' : 'Save Preferences'}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

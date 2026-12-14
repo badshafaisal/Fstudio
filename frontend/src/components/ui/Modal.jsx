@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
+import IconButton from './IconButton.jsx'
 
 export default function Modal({
   open,
@@ -7,6 +8,7 @@ export default function Modal({
   title,
   subtitle = '',
   icon: Icon = null,
+  iconClassName = 'text-accent',
   maxWidth = 'max-w-lg',
   children,
 }) {
@@ -29,27 +31,22 @@ export default function Modal({
       onClick={(e) => {
         if (e.target === dialogRef.current) onClose()
       }}
-      className={`m-auto w-full ${maxWidth} rounded-[3px] border border-zinc-800 bg-zinc-900 text-zinc-100 p-0 shadow-2xl backdrop:bg-black/70`}
+      className={`m-auto w-full ${maxWidth} studio-dialog studio-animate-pop p-0`}
     >
       {open && (
         <div className="flex flex-col max-h-[88vh]">
           {title && (
-            <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100 min-w-0">
-                {Icon && <Icon className="w-4 h-4 text-emerald-400 shrink-0" />}
+            <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-3 shrink-0 bg-panel">
+              <div className="flex items-center gap-2 text-sm font-semibold text-ink min-w-0">
+                {Icon && <Icon className={`w-4 h-4 shrink-0 ${iconClassName}`} />}
                 <span className="truncate">{title}</span>
                 {subtitle && (
-                  <span className="text-[11px] font-normal text-zinc-500 truncate">{subtitle}</span>
+                  <span className="text-[11px] font-normal text-ink-muted truncate">{subtitle}</span>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close"
-                className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer shrink-0"
-              >
+              <IconButton variant="ghost" size="xs" onClick={onClose} aria-label="Close">
                 <X className="w-4 h-4" />
-              </button>
+              </IconButton>
             </div>
           )}
           {children}

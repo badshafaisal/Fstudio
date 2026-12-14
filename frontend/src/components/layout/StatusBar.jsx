@@ -13,14 +13,17 @@ export default function StatusBar({
     : projectsRoot?.path || projectsRoot?.name || 'StudioOS_Projects'
 
   return (
-    <footer className="h-7 shrink-0 border-t border-zinc-800 bg-zinc-950 px-3 flex items-center justify-between gap-4 text-[11px] text-zinc-500">
+    <footer
+      style={{ height: 'var(--statusbar-h)' }}
+      className="shrink-0 border-t border-line bg-surface px-3 flex items-center justify-between gap-4 text-[11px] text-ink-muted"
+    >
       <div className="flex items-center gap-3 min-w-0">
         <span className="inline-flex items-center gap-1.5 truncate">
-          <FolderOpen className="w-3 h-3 text-emerald-500/80 shrink-0" />
-          <span className="font-mono text-zinc-400 truncate">{targetLabel}</span>
+          <FolderOpen className="w-3 h-3 text-accent shrink-0" />
+          <span className="font-mono text-ink-2 truncate">{targetLabel}</span>
         </span>
         {currentProject && (
-          <span className="hidden sm:inline text-zinc-600">
+          <span className="hidden sm:inline text-ink-muted">
             · {folderCount} root {folderCount === 1 ? 'folder' : 'folders'}
           </span>
         )}
@@ -28,7 +31,7 @@ export default function StatusBar({
 
       <div className="flex items-center gap-3 shrink-0">
         {activeDownloadJobs.length > 0 && (
-          <span className="inline-flex items-center gap-1.5 text-sky-400">
+          <span className="inline-flex items-center gap-1.5 text-info">
             <Loader2 className="w-3 h-3 animate-spin" />
             <span>
               {activeDownloadJobs.length} background {activeDownloadJobs.length === 1 ? 'job' : 'jobs'}
@@ -36,8 +39,8 @@ export default function StatusBar({
           </span>
         )}
         {health && (
-          <span className="inline-flex items-center gap-1 text-zinc-400 uppercase">
-            <Cpu className="w-3 h-3 text-emerald-500/80" />
+          <span className="inline-flex items-center gap-1 text-ink-2 uppercase">
+            <Cpu className="w-3 h-3 text-accent" />
             {health.compute_device}
           </span>
         )}
