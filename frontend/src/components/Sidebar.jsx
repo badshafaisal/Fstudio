@@ -13,6 +13,7 @@ import {
   Music,
   Pencil,
   RefreshCw,
+  Settings,
   Subtitles,
   Trash2,
   Upload,
@@ -52,6 +53,7 @@ function isSameOrNested(targetPath, basePath) {
 export default function Sidebar({
   apiUrl,
   tree,
+  projectsRoot,
   activeFolder,
   setActiveFolder,
   selectedFile,
@@ -60,6 +62,7 @@ export default function Sidebar({
   updateInfo,
   updating,
   onUpdate,
+  onOpenSettings,
 }) {
   const [expanded, setExpanded] = useState({})
   const [busy, setBusy] = useState(false)
@@ -395,8 +398,14 @@ export default function Sidebar({
         />
       </div>
 
-      <div className="px-2.5 py-1.5 border-b border-zinc-800/70 bg-zinc-950/60 text-[11px] text-zinc-400 truncate">
-        Target: <span className="text-zinc-200">projects/{activeFolder}</span>
+      <div
+        className="px-2.5 py-1.5 border-b border-zinc-800/70 bg-zinc-950/60 text-[11px] text-zinc-400 truncate"
+        title={projectsRoot?.path || ''}
+      >
+        Target:{' '}
+        <span className="text-zinc-200">
+          {projectsRoot?.name || 'projects'}/{activeFolder}
+        </span>
       </div>
 
       <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
@@ -415,27 +424,43 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Bottom Update Footer */}
-      <div className="shrink-0 p-2.5 border-t border-zinc-800 bg-zinc-950/70 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className={`w-2 h-2 rounded-full shrink-0 ${updateDotClass}`} />
-          <span className={`text-xs truncate ${hasUpdate ? 'text-emerald-300 font-medium' : 'text-zinc-400'}`}>
-            {updateStatusLabel}
-          </span>
-        </div>
-
+      {/* Bottom Footer: Preferences + Update */}
+      <div className="shrink-0 border-t border-zinc-800 bg-zinc-950/70">
         <button
-          onClick={onUpdate}
-          disabled={updating}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border text-xs shrink-0 cursor-pointer disabled:opacity-50 ${
-            hasUpdate
-              ? 'border-emerald-600/70 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300'
-              : 'border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-200'
-          }`}
+          onClick={onOpenSettings}
+          title={projectsRoot?.path ? `Projects folder: ${projectsRoot.path}` : 'Open Preferences'}
+          className="w-full px-2.5 py-2 border-b border-zinc-800/70 flex items-center justify-between gap-2 text-xs text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100 cursor-pointer"
         >
-          <RefreshCw className={`w-3 h-3 ${updating ? 'animate-spin' : ''}`} />
-          {updating ? 'Updating...' : 'Update'}
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Settings className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+            <span className="truncate">Preferences</span>
+          </span>
+          <span className="text-[11px] text-zinc-500 truncate max-w-[125px]">
+            {projectsRoot?.name || 'projects'}
+          </span>
         </button>
+
+        <div className="p-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`w-2 h-2 rounded-full shrink-0 ${updateDotClass}`} />
+            <span className={`text-xs truncate ${hasUpdate ? 'text-emerald-300 font-medium' : 'text-zinc-400'}`}>
+              {updateStatusLabel}
+            </span>
+          </div>
+
+          <button
+            onClick={onUpdate}
+            disabled={updating}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border text-xs shrink-0 cursor-pointer disabled:opacity-50 ${
+              hasUpdate
+                ? 'border-emerald-600/70 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300'
+                : 'border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-200'
+            }`}
+          >
+            <RefreshCw className={`w-3 h-3 ${updating ? 'animate-spin' : ''}`} />
+            {updating ? 'Updating...' : 'Update'}
+          </button>
+        </div>
       </div>
     </aside>
   )

@@ -6,13 +6,21 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 ROOT_DIR = Path(os.environ.get("STUDIO_ROOT") or Path(__file__).resolve().parents[2]).resolve()
 
 
+def resolve_path_value(raw_path: str) -> Path:
+    """Resolve an absolute, ~-prefixed, or StudioOS-relative path cleanly on Linux & Windows."""
+    candidate = Path(raw_path.strip()).expanduser()
+    if candidate.is_absolute():
+        return candidate.resolve()
+    return (ROOT_DIR / candidate).resolve()
+
+
 class Settings(BaseSettings):
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000
     frontend_port: int = 5173
     compute_device: str = "auto"
 
-    projects_dir: str = "./projects"
+    projects_dir: str = "../StudioOS_Projects"
     data_dir: str = "./data"
     cache_dir: str = "./cache"
 
@@ -28,7 +36,15 @@ class Settings(BaseSettings):
 
     @property
     def resolved_projects_dir(self) -> Path:
-        return (ROOT_DIR / self.projects_dir).resolve()
+        return resolve_path_value(self.projects_dir)
+
+    @property
+    def default_sibling_projects_dir(self) -> Path:
+        return (ROOT_DIR.parent / "StudioOS_Projects").resolve()
+
+    @property
+    def default_inside_projects_dir(self) -> Path:
+        return (ROOT_DIR / "projects").resolve()
 
     @property
     def resolved_data_dir(self) -> Path:

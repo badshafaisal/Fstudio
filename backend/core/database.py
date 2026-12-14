@@ -2,7 +2,7 @@ from contextlib import contextmanager
 import sqlite3
 from pathlib import Path
 from typing import Callable, Iterator
-from backend.core.config import settings
+from backend.core.config import resolve_path_value, settings
 
 
 def get_db_path() -> Path:
@@ -100,6 +100,35 @@ def get_schema_version() -> int:
             return 0
         row = conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations").fetchone()
         return int(row[0]) if row else 0
+
+
+def get_app_setting(key: str, default: str = "") -> str:
+    if not get_db_path().is_file():
+        return default
+    with get_connection() as conn:
+        row = conn.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
+        return str(row["value"]) if row is not None else default
+
+
+def set_app_setting(key: str, value: str) -> None:
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)",
+            (key, value),
+        )
+
+
+def delete_app_setting(key: str) -> None:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM app_settings WHERE key = ?", (key,))
+
+
+def get_active_projects_dir() -> Path:
+    """Return the active projects root (SQLite preference override -> .env/default sibling folder)."""
+    saved = get_app_setting("projects_root_dir", "").strip()
+    if saved:
+        return resolve_path_value(saved)
+    return settings.resolved_projects_dir
 
 
 def init_db() -> None:

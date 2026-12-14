@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2, Cpu, FileCode2, FolderKanban, X } from 'lucide-react'
 import Sidebar from './components/Sidebar.jsx'
+import SettingsModal from './components/SettingsModal.jsx'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 
@@ -17,8 +18,10 @@ export default function App() {
   const [updating, setUpdating] = useState(false)
   const [updateDialog, setUpdateDialog] = useState(null)
   const [tree, setTree] = useState([])
+  const [projectsRoot, setProjectsRoot] = useState({ name: 'StudioOS_Projects', path: '' })
   const [activeFolder, setActiveFolder] = useState('')
   const [selectedFile, setSelectedFile] = useState(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const dialogRef = useRef(null)
 
   const loadProjects = useCallback(async () => {
@@ -27,6 +30,10 @@ export default function App() {
       if (res.ok) {
         const data = await res.json()
         setTree(data.items || [])
+        setProjectsRoot({
+          name: data.root_name || 'projects',
+          path: data.root || '',
+        })
       }
     } catch {
       // Backend might still be booting
@@ -108,12 +115,12 @@ export default function App() {
             <span>StudioOS</span>
           </div>
           <span className="text-zinc-700">/</span>
-          <span className="text-xs text-zinc-400 truncate">
+          <span className="text-xs text-zinc-400 truncate" title={projectsRoot.path}>
             {selectedFile
-              ? selectedFile.path
+              ? `${projectsRoot.name}/${selectedFile.path}`
               : activeFolder
-              ? `projects/${activeFolder}`
-              : 'projects/'}
+              ? `${projectsRoot.name}/${activeFolder}`
+              : `${projectsRoot.name}/`}
           </span>
         </div>
 
@@ -132,6 +139,7 @@ export default function App() {
         <Sidebar
           apiUrl={API_URL}
           tree={tree}
+          projectsRoot={projectsRoot}
           activeFolder={activeFolder}
           setActiveFolder={setActiveFolder}
           selectedFile={selectedFile}
@@ -140,6 +148,7 @@ export default function App() {
           updateInfo={updateInfo}
           updating={updating}
           onUpdate={handleUpdate}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
 
         <main className="flex-1 p-6 overflow-y-auto flex items-center justify-center">
@@ -171,7 +180,7 @@ export default function App() {
             <div className="text-center max-w-sm space-y-2">
               <p className="text-sm text-zinc-300">
                 {activeFolder
-                  ? `Active folder: projects/${activeFolder}`
+                  ? `Active folder: ${projectsRoot.name}/${activeFolder}`
                   : 'Select or create a project folder on the left'}
               </p>
               <p className="text-xs text-zinc-500">
@@ -181,6 +190,18 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {/* Preferences Modal */}
+      <SettingsModal
+        apiUrl={API_URL}
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onSaved={() => {
+          setActiveFolder('')
+          setSelectedFile(null)
+          loadProjects()
+        }}
+      />
 
       {/* Update Status Popup */}
       <dialog

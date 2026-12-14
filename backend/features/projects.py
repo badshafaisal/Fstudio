@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from backend.core.config import settings
+from backend.core.database import get_active_projects_dir
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -25,8 +25,14 @@ class RenameItemRequest(BaseModel):
 
 
 def _get_projects_root() -> Path:
-    root = settings.resolved_projects_dir.resolve()
-    root.mkdir(parents=True, exist_ok=True)
+    root = get_active_projects_dir().resolve()
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot access projects directory '{root}': {exc}",
+        ) from exc
     return root
 
 
@@ -110,6 +116,7 @@ def get_projects_tree() -> dict:
     base = _get_projects_root()
     return {
         "root": str(base),
+        "root_name": base.name or str(base),
         "items": _build_tree(base, base),
     }
 
