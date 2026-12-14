@@ -13,7 +13,47 @@ function formatBytes(bytes) {
   return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`
 }
 
+function getProjectFromUrl() {
+  try {
+    return new URLSearchParams(window.location.search).get('project') || ''
+  } catch {
+    return ''
+  }
+}
+
+function setProjectInUrl(projectPath, replace = false) {
+  try {
+    const url = new URL(window.location.href)
+    if (projectPath) {
+      url.searchParams.set('project', projectPath)
+    } else {
+      url.searchParams.delete('project')
+    }
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`
+    if (replace) {
+      window.history.replaceState({ project: projectPath }, '', nextUrl)
+    } else {
+      window.history.pushState({ project: projectPath }, '', nextUrl)
+    }
+  } catch {
+    // Ignore history API errors
+  }
+}
+
+function findFileInNodes(nodes = [], targetPath) {
+  if (!targetPath) return null
+  for (const node of nodes) {
+    if (node.type === 'file' && node.path === targetPath) return node
+    if (node.type === 'folder' && node.children?.length) {
+      const found = findFileInNodes(node.children, targetPath)
+      if (found) return found
+    }
+  }
+  return null
+}
+
 export default function App() {
+  const initialProject = getProjectFromUrl()
   const [health, setHealth] = useState(null)
   const [updateInfo, setUpdateInfo] = useState(null)
   const [updating, setUpdating] = useState(false)
@@ -21,11 +61,23 @@ export default function App() {
   const [tree, setTree] = useState([])
   const [treeLoaded, setTreeLoaded] = useState(false)
   const [projectsRoot, setProjectsRoot] = useState({ name: 'StudioOS_Projects', path: '' })
-  const [activeProjectPath, setActiveProjectPath] = useState('')
-  const [activeFolder, setActiveFolder] = useState('')
+  const [activeProjectPath, setActiveProjectPath] = useState(initialProject)
+  const [activeFolder, setActiveFolder] = useState(() => {
+    if (!initialProject) return ''
+    try {
+      const saved = sessionStorage.getItem(`studioos:folder:${initialProject}`)
+      if (saved && (saved === initialProject || saved.startsWith(`${initialProject}/`))) {
+        return saved
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return initialProject
+  })
   const [selectedFile, setSelectedFile] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const dialogRef = useRef(null)
+  const restoredFileRef = useRef(false)
 
   const topLevelProjects = useMemo(
     () => tree.filter((item) => item.type === 'folder'),
@@ -74,12 +126,58 @@ export default function App() {
     loadProjects()
   }, [loadStatus, loadProjects])
 
+  // Persist active subfolder & selected file per project across page reloads
+  useEffect(() => {
+    if (!activeProjectPath) return
+    try {
+      if (activeFolder) {
+        sessionStorage.setItem(`studioos:folder:${activeProjectPath}`, activeFolder)
+      }
+      if (selectedFile?.path) {
+        sessionStorage.setItem(`studioos:file:${activeProjectPath}`, selectedFile.path)
+      } else if (restoredFileRef.current) {
+        sessionStorage.removeItem(`studioos:file:${activeProjectPath}`)
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [activeProjectPath, activeFolder, selectedFile])
+
+  // Restore last selected file once tree loads on reload
+  useEffect(() => {
+    if (!treeLoaded || !currentProject || restoredFileRef.current) return
+    restoredFileRef.current = true
+    try {
+      const savedFilePath = sessionStorage.getItem(`studioos:file:${currentProject.path}`)
+      if (savedFilePath) {
+        const match = findFileInNodes(currentProject.children, savedFilePath)
+        if (match) setSelectedFile(match)
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [treeLoaded, currentProject])
+
+  // Support browser Back / Forward buttons cleanly
+  useEffect(() => {
+    const onPopState = () => {
+      const nextProject = getProjectFromUrl()
+      setActiveProjectPath(nextProject)
+      setActiveFolder(nextProject)
+      setSelectedFile(null)
+      restoredFileRef.current = false
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
   // If the opened project was deleted externally on disk, return safely to Project Hub
   useEffect(() => {
     if (treeLoaded && activeProjectPath && !currentProject) {
       setActiveProjectPath('')
       setActiveFolder('')
       setSelectedFile(null)
+      setProjectInUrl('', true)
     }
   }, [treeLoaded, activeProjectPath, currentProject])
 
@@ -97,12 +195,16 @@ export default function App() {
     setActiveProjectPath(projectPath)
     setActiveFolder(projectPath)
     setSelectedFile(null)
+    restoredFileRef.current = true
+    setProjectInUrl(projectPath)
   }, [])
 
   const handleBackToHub = useCallback(() => {
     setActiveProjectPath('')
     setActiveFolder('')
     setSelectedFile(null)
+    restoredFileRef.current = true
+    setProjectInUrl('')
   }, [])
 
   const handleUpdate = async () => {
@@ -195,7 +297,11 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        {currentProject ? (
+        {!treeLoaded && activeProjectPath ? (
+          <main className="flex-1 p-6 flex items-center justify-center">
+            <p className="text-xs text-zinc-500">Loading project...</p>
+          </main>
+        ) : currentProject ? (
           <main className="flex-1 p-6 overflow-y-auto flex items-center justify-center">
             {selectedFile ? (
               <div className="w-full max-w-lg rounded-[3px] border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
@@ -253,6 +359,7 @@ export default function App() {
           setActiveProjectPath('')
           setActiveFolder('')
           setSelectedFile(null)
+          setProjectInUrl('', true)
           loadProjects()
         }}
       />

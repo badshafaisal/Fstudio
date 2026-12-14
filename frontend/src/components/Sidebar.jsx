@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ChevronDown,
@@ -68,11 +68,35 @@ export default function Sidebar({
   onUpdate,
   onOpenSettings,
 }) {
+  const projectRootPath = currentProject?.path || ''
   const [expanded, setExpanded] = useState({})
   const [busy, setBusy] = useState(false)
   const fileInputRef = useRef(null)
+  const loadedProjectRef = useRef('')
 
-  const projectRootPath = currentProject?.path || ''
+  useEffect(() => {
+    if (!projectRootPath) {
+      loadedProjectRef.current = ''
+      setExpanded({})
+      return
+    }
+    try {
+      const saved = sessionStorage.getItem(`studioos:expanded:${projectRootPath}`)
+      setExpanded(saved ? JSON.parse(saved) : {})
+    } catch {
+      setExpanded({})
+    }
+    loadedProjectRef.current = projectRootPath
+  }, [projectRootPath])
+
+  useEffect(() => {
+    if (!projectRootPath || loadedProjectRef.current !== projectRootPath) return
+    try {
+      sessionStorage.setItem(`studioos:expanded:${projectRootPath}`, JSON.stringify(expanded))
+    } catch {
+      // Ignore storage errors
+    }
+  }, [projectRootPath, expanded])
   const scopedTargetDir =
     activeFolder && isSameOrNested(activeFolder, projectRootPath)
       ? activeFolder
