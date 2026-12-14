@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { API_URL } from '../../api/client.js'
 import { DownloaderPanel } from '../downloader/DownloaderModal.jsx'
+import GlobalInboxDeck from '../inbox/GlobalInboxDeck.jsx'
 
 function collectAllFiles(node) {
   if (!node?.children) return []
@@ -48,6 +49,7 @@ export default function ToolDropDeck({
   activeTool,
   onSelectTool,
   currentProject,
+  activeFolder,
   projects,
   projectsRootName,
   droppedFile,
@@ -55,6 +57,8 @@ export default function ToolDropDeck({
   downloadJobs,
   onRefreshJobs,
   onRefreshProjects,
+  onOpenSettings,
+  inboxVersion,
   onNotify,
 }) {
   const [dragActive, setDragActive] = useState(false)
@@ -182,6 +186,21 @@ export default function ToolDropDeck({
           autoFocus
         />
       </section>
+    )
+  }
+
+  // 1.5 Global Downloads Watch Folder (Accessible from every project!)
+  if (activeTool === 'global_inbox') {
+    return (
+      <GlobalInboxDeck
+        currentProject={currentProject}
+        activeFolder={activeFolder}
+        inboxVersion={inboxVersion}
+        onClose={() => onSelectTool('media_bin')}
+        onOpenSettings={onOpenSettings}
+        onRefreshProjects={onRefreshProjects}
+        onNotify={onNotify}
+      />
     )
   }
 

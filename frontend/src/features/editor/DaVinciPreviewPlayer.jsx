@@ -46,10 +46,12 @@ export default function DaVinciPreviewPlayer({
   const [volume, setVolume] = useState(0.9)
   const [loop, setLoop] = useState(false)
   const [speed, setSpeed] = useState(1)
-  const [hoverPlayEnabled, setHoverPlayEnabled] = useState(true)
+  const [hoverPlayEnabled, setHoverPlayEnabled] = useState(false)
   const [hoverTime, setHoverTime] = useState(null)
   const [hoverPct, setHoverPct] = useState(0)
   const manualPlayRef = useRef(false)
+  const userMutedRef = useRef(false)
+  const volumeRef = useRef(0.9)
 
   const srcUrl = videoStreamUrl(file)
   const proxyBadge = isProxyVideo(file)
@@ -63,17 +65,35 @@ export default function DaVinciPreviewPlayer({
     manualPlayRef.current = false
   }, [file?.path])
 
+  const playWithAudioPreference = useCallback(async (isManual = false) => {
+    const v = videoRef.current
+    if (!v) return
+    v.volume = volumeRef.current
+    v.muted = userMutedRef.current
+    setMuted(userMutedRef.current)
+    if (isManual) manualPlayRef.current = true
+    try {
+      await v.play()
+    } catch {
+      // Browser autoplay policy blocked unmuted playback before interaction; fallback once without locking userMutedRef
+      if (!isManual && !v.muted) {
+        v.muted = true
+        setMuted(true)
+        v.play().catch(() => {})
+      }
+    }
+  }, [])
+
   const togglePlay = useCallback(() => {
     const v = videoRef.current
     if (!v) return
     if (v.paused) {
-      manualPlayRef.current = true
-      v.play().catch(() => {})
+      playWithAudioPreference(true)
     } else {
       manualPlayRef.current = false
       v.pause()
     }
-  }, [])
+  }, [playWithAudioPreference])
 
   const seekBy = useCallback((delta) => {
     const v = videoRef.current
@@ -85,9 +105,7 @@ export default function DaVinciPreviewPlayer({
     const v = videoRef.current
     if (!v || !hoverPlayEnabled || manualPlayRef.current || error) return
     if (v.paused) {
-      v.muted = true
-      setMuted(true)
-      v.play().catch(() => {})
+      playWithAudioPreference(false)
     }
   }
 
@@ -119,11 +137,14 @@ export default function DaVinciPreviewPlayer({
 
   const handleVolumeChange = (nextVol) => {
     const v = videoRef.current
-    setVolume(nextVol)
-    const isMuted = nextVol <= 0.01
+    const clamped = Math.max(0, Math.min(1, nextVol))
+    volumeRef.current = clamped
+    setVolume(clamped)
+    const isMuted = clamped <= 0.01
+    userMutedRef.current = isMuted
     setMuted(isMuted)
     if (v) {
-      v.volume = nextVol
+      v.volume = clamped
       v.muted = isMuted
     }
   }
@@ -131,12 +152,14 @@ export default function DaVinciPreviewPlayer({
   const toggleMute = () => {
     const v = videoRef.current
     if (!v) return
-    const next = !muted
-    v.muted = next
-    setMuted(next)
-    if (!next && volume === 0) {
-      v.volume = 0.8
-      setVolume(0.8)
+    const nextMuted = !muted
+    userMutedRef.current = nextMuted
+    v.muted = nextMuted
+    setMuted(nextMuted)
+    if (!nextMuted && volumeRef.current <= 0.01) {
+      volumeRef.current = 0.85
+      v.volume = 0.85
+      setVolume(0.85)
     }
   }
 
@@ -257,8 +280,16 @@ export default function DaVinciPreviewPlayer({
             playsInline
             preload="metadata"
             onLoadedMetadata={(e) => {
-              setDuration(e.currentTarget.duration || 0)
+              const v = e.currentTarget
+              setDuration(v.duration || 0)
+              v.volume = volumeRef.current
+              v.muted = userMutedRef.current
+              v.playbackRate = speed
               setLoading(false)
+              // Auto-play with sound immediately when opened from a gallery click
+              if (embedded) {
+                playWithAudioPreference(true)
+              }
             }}
             onCanPlay={() => setLoading(false)}
             onWaiting={() => setLoading(true)}
@@ -422,12 +453,14 @@ export default function DaVinciPreviewPlayer({
               <Repeat className="w-3.5 h-3.5" />
             </button>
 
-            <div className="hidden sm:flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={toggleMute}
                 title={muted ? 'Unmute' : 'Mute'}
-                className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                className={`p-1 cursor-pointer ${
+                  muted ? 'text-red-400 hover:text-red-300' : 'text-zinc-300 hover:text-white'
+                }`}
               >
                 {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
               </button>

@@ -4,9 +4,14 @@ import string
 from fastapi import HTTPException
 from backend.app.core.config import ROOT_DIR, resolve_path_value, settings
 from .repository import (
+    clear_global_inbox,
     clear_projects_root,
+    get_saved_global_inbox,
     get_saved_projects_root,
+    resolve_active_global_inbox,
     resolve_active_projects_root,
+    resolve_default_downloads,
+    save_global_inbox,
     save_projects_root,
 )
 from .schemas import CreateDirectoryRequest, UpdatePreferencesRequest
@@ -27,6 +32,9 @@ def _verify_writable_directory(target: Path) -> None:
 def get_preferences_payload() -> dict:
     configured = get_saved_projects_root()
     active = resolve_active_projects_root()
+    configured_inbox = get_saved_global_inbox()
+    active_inbox = resolve_active_global_inbox()
+    default_downloads = resolve_default_downloads()
     return {
         "projects_dir": str(active),
         "projects_dir_name": active.name or str(active),
@@ -34,51 +42,77 @@ def get_preferences_payload() -> dict:
         "is_custom": bool(configured),
         "default_sibling_dir": str(settings.default_sibling_projects_dir),
         "default_inside_dir": str(settings.default_inside_projects_dir),
+        "global_inbox_dir": str(active_inbox),
+        "global_inbox_name": active_inbox.name or str(active_inbox),
+        "configured_global_inbox_dir": configured_inbox,
+        "default_downloads_dir": str(default_downloads),
+        "inbox_exists": active_inbox.is_dir(),
         "studio_root": str(ROOT_DIR),
         "exists": active.is_dir(),
     }
 
 
 def update_preferences_service(payload: UpdatePreferencesRequest) -> dict:
-    raw = (payload.projects_dir or "").strip()
-
-    if not raw:
-        clear_projects_root()
-        target = resolve_active_projects_root()
-        if payload.create_if_missing:
-            try:
-                target.mkdir(parents=True, exist_ok=True)
-            except OSError as exc:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Cannot create default projects folder '{target}': {exc}",
-                ) from exc
-        return get_preferences_payload()
-
-    target = resolve_path_value(raw)
-    if target.is_file():
-        raise HTTPException(status_code=400, detail="Selected path is a file, not a folder.")
-
-    if not target.exists():
-        if payload.create_if_missing:
-            try:
-                target.mkdir(parents=True, exist_ok=True)
-            except OSError as exc:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Could not create directory '{target}': {exc}",
-                ) from exc
+    if payload.projects_dir is not None:
+        raw = payload.projects_dir.strip()
+        if not raw:
+            clear_projects_root()
+            target = resolve_active_projects_root()
+            if payload.create_if_missing:
+                try:
+                    target.mkdir(parents=True, exist_ok=True)
+                except OSError as exc:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Cannot create default projects folder '{target}': {exc}",
+                    ) from exc
         else:
-            raise HTTPException(status_code=404, detail=f"Directory does not exist: {target}")
+            target = resolve_path_value(raw)
+            if target.is_file():
+                raise HTTPException(status_code=400, detail="Selected projects path is a file, not a folder.")
+            if not target.exists():
+                if payload.create_if_missing:
+                    try:
+                        target.mkdir(parents=True, exist_ok=True)
+                    except OSError as exc:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Could not create directory '{target}': {exc}",
+                        ) from exc
+                else:
+                    raise HTTPException(status_code=404, detail=f"Directory does not exist: {target}")
+            if not target.is_dir():
+                raise HTTPException(status_code=400, detail="Selected projects path is not a valid directory.")
+            _verify_writable_directory(target)
+            expanded_input = Path(raw).expanduser()
+            stored_value = str(target) if expanded_input.is_absolute() else raw
+            save_projects_root(stored_value)
 
-    if not target.is_dir():
-        raise HTTPException(status_code=400, detail="Selected path is not a valid directory.")
+    if payload.global_inbox_dir is not None:
+        raw_inbox = payload.global_inbox_dir.strip()
+        if not raw_inbox:
+            clear_global_inbox()
+        else:
+            inbox_target = resolve_path_value(raw_inbox)
+            if inbox_target.is_file():
+                raise HTTPException(status_code=400, detail="Global Downloads path is a file, not a folder.")
+            if not inbox_target.exists():
+                if payload.create_if_missing:
+                    try:
+                        inbox_target.mkdir(parents=True, exist_ok=True)
+                    except OSError as exc:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Could not create Global Downloads folder '{inbox_target}': {exc}",
+                        ) from exc
+                else:
+                    raise HTTPException(status_code=404, detail=f"Folder does not exist: {inbox_target}")
+            if not inbox_target.is_dir():
+                raise HTTPException(status_code=400, detail="Global Downloads path is not a valid directory.")
+            expanded_inbox = Path(raw_inbox).expanduser()
+            stored_inbox = str(inbox_target) if expanded_inbox.is_absolute() else raw_inbox
+            save_global_inbox(stored_inbox)
 
-    _verify_writable_directory(target)
-
-    expanded_input = Path(raw).expanduser()
-    stored_value = str(target) if expanded_input.is_absolute() else raw
-    save_projects_root(stored_value)
     return get_preferences_payload()
 
 

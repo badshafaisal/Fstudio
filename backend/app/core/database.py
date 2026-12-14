@@ -131,6 +131,22 @@ def get_active_projects_dir() -> Path:
     return settings.resolved_projects_dir
 
 
+def get_default_downloads_dir() -> Path:
+    """Detect the OS user Downloads folder dynamically on both Linux and Windows."""
+    downloads = (Path.home() / "Downloads").resolve()
+    if downloads.is_dir():
+        return downloads
+    return Path.home().resolve()
+
+
+def get_global_inbox_dir() -> Path:
+    """Return active global Downloads / Watch folder (SQLite preference -> OS ~/Downloads)."""
+    saved = get_app_setting("global_inbox_dir", "").strip()
+    if saved:
+        return resolve_path_value(saved)
+    return get_default_downloads_dir()
+
+
 def init_db() -> None:
     """Run pending versioned SQLite migrations and seed initial defaults."""
     with get_connection() as conn:

@@ -1,9 +1,9 @@
-# Local user data and heavy caches (never pushed, safe during auto-updates)
-projects/
-data/
-runtime/
-cache/
-.env
+# Local user data and heavy caches (anchored at repo root so feature folders named projects/ are NOT ignored)
+/projects/
+/data/
+/runtime/
+/cache/
+/.env
 
 # Python and Node artifacts
 __pycache__/

@@ -8,6 +8,7 @@ FEATURE_REGISTRY: list[str] = [
     "settings",
     "projects",
     "files",
+    "inbox",
     "downloader",
     "tools",
 ]

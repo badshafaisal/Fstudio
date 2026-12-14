@@ -81,6 +81,7 @@ export default function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [downloaderOpen, setDownloaderOpen] = useState(false)
+  const [inboxVersion, setInboxVersion] = useState(0)
   const restoredFileRef = useRef(false)
 
   const notify = useCallback((message, kind = 'info') => {
@@ -320,6 +321,8 @@ export default function App() {
             downloadJobs={downloadJobs}
             onRefreshJobs={loadDownloadJobs}
             onRefreshProjects={loadProjects}
+            onOpenSettings={() => setSettingsOpen(true)}
+            inboxVersion={inboxVersion}
             onNotify={notify}
           />
         ) : (
@@ -356,13 +359,20 @@ export default function App() {
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        onSaved={() => {
-          setActiveProjectPath('')
-          setActiveFolder('')
-          setSelectedFile(null)
-          setProjectInUrl('', true)
+        onSaved={(updatedPrefs) => {
+          setInboxVersion((v) => v + 1)
+          const projectsDirChanged =
+            updatedPrefs?.projects_dir &&
+            projectsRoot.path &&
+            updatedPrefs.projects_dir !== projectsRoot.path
+          if (projectsDirChanged) {
+            setActiveProjectPath('')
+            setActiveFolder('')
+            setSelectedFile(null)
+            setProjectInUrl('', true)
+          }
           loadProjects()
-          notify('Projects storage folder updated', 'success')
+          notify('Preferences saved', 'success')
         }}
       />
 

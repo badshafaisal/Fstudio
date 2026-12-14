@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   Download,
   FileAudio,
+  FolderDown,
   FolderKanban,
   FolderOpen,
   LayoutGrid,
@@ -27,6 +28,14 @@ export const STUDIO_TOOLS = [
     description: 'YouTube → .mov / Audio / Image',
     icon: Download,
     accent: 'text-sky-400',
+    badge: 'Live',
+  },
+  {
+    id: 'global_inbox',
+    label: 'Global Downloads',
+    description: 'PC Downloads → Copy / Move',
+    icon: FolderDown,
+    accent: 'text-cyan-400',
     badge: 'Live',
   },
   {
