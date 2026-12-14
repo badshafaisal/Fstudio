@@ -30,6 +30,8 @@ export default function DaVinciPreviewPlayer({
   file,
   onClose,
   onSendToTool,
+  embedded = false,
+  maximized = false,
 }) {
   const videoRef = useRef(null)
   const stageRef = useRef(null)
@@ -160,79 +162,91 @@ export default function DaVinciPreviewPlayer({
   return (
     <div
       ref={stageRef}
-      className="rounded-[3px] border border-zinc-800 bg-zinc-950 overflow-hidden flex flex-col"
+      className={`${
+        embedded
+          ? 'flex-1 min-h-0 flex flex-col bg-zinc-950 overflow-hidden'
+          : 'rounded-[3px] border border-zinc-800 bg-zinc-950 overflow-hidden flex flex-col'
+      }`}
     >
       {/* Monitor Header Strip */}
-      <div className="px-3 py-2 border-b border-zinc-800/90 bg-zinc-900/70 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Film className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span className="text-xs font-medium text-zinc-100 truncate" title={file.path}>
-            {file.name}
-          </span>
-          {proxyBadge && (
-            <span className="px-1.5 py-0.5 rounded-[2px] border border-purple-800/80 bg-purple-950/50 text-[10px] text-purple-300 shrink-0">
-              MP4 Proxy
+      {!embedded && (
+        <div className="px-3 py-2 border-b border-zinc-800/90 bg-zinc-900/70 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Film className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span className="text-xs font-medium text-zinc-100 truncate" title={file.path}>
+              {file.name}
             </span>
-          )}
-          <span className="hidden sm:inline text-[11px] text-zinc-500 shrink-0">
-            {formatBytes(file.size)}
-          </span>
-        </div>
+            {proxyBadge && (
+              <span className="px-1.5 py-0.5 rounded-[2px] border border-purple-800/80 bg-purple-950/50 text-[10px] text-purple-300 shrink-0">
+                MP4 Proxy
+              </span>
+            )}
+            <span className="hidden sm:inline text-[11px] text-zinc-500 shrink-0">
+              {formatBytes(file.size)}
+            </span>
+          </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setHoverPlayEnabled((p) => !p)}
-            title="Toggle DaVinci hover-to-play preview"
-            className={`px-2 py-0.5 rounded-[2px] border text-[10px] cursor-pointer ${
-              hoverPlayEnabled
-                ? 'border-emerald-700/70 bg-emerald-950/50 text-emerald-300'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-500'
-            }`}
-          >
-            Hover Play {hoverPlayEnabled ? 'ON' : 'OFF'}
-          </button>
-
-          {onSendToTool && (
-            <>
-              <button
-                type="button"
-                onClick={() => onSendToTool('video_to_audio', file)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-[11px] text-zinc-200 cursor-pointer"
-              >
-                <FileAudio className="w-3 h-3 text-amber-400" />
-                <span className="hidden sm:inline">Extract Audio</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onSendToTool('subtitles', file)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-[11px] text-zinc-200 cursor-pointer"
-              >
-                <Subtitles className="w-3 h-3 text-emerald-400" />
-                <span className="hidden sm:inline">Subtitles</span>
-              </button>
-            </>
-          )}
-
-          {onClose && (
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={onClose}
-              title="Close monitor"
-              className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
+              onClick={() => setHoverPlayEnabled((p) => !p)}
+              title="Toggle DaVinci hover-to-play preview"
+              className={`px-2 py-0.5 rounded-[2px] border text-[10px] cursor-pointer ${
+                hoverPlayEnabled
+                  ? 'border-emerald-700/70 bg-emerald-950/50 text-emerald-300'
+                  : 'border-zinc-800 bg-zinc-900 text-zinc-500'
+              }`}
             >
-              <X className="w-3.5 h-3.5" />
+              Hover Play {hoverPlayEnabled ? 'ON' : 'OFF'}
             </button>
-          )}
+
+            {onSendToTool && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onSendToTool('video_to_audio', file)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-[11px] text-zinc-200 cursor-pointer"
+                >
+                  <FileAudio className="w-3 h-3 text-amber-400" />
+                  <span className="hidden sm:inline">Extract Audio</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSendToTool('subtitles', file)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-[11px] text-zinc-200 cursor-pointer"
+                >
+                  <Subtitles className="w-3 h-3 text-emerald-400" />
+                  <span className="hidden sm:inline">Subtitles</span>
+                </button>
+              </>
+            )}
+
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                title="Close monitor"
+                className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Video Stage */}
       <div
         onMouseEnter={handleStageMouseEnter}
         onMouseLeave={handleStageMouseLeave}
         onClick={togglePlay}
-        className="relative bg-black flex items-center justify-center h-[280px] sm:h-[340px] cursor-pointer select-none group"
+        className={`relative bg-black flex items-center justify-center cursor-pointer select-none group ${
+          embedded
+            ? maximized
+              ? 'flex-1 min-h-0'
+              : 'h-[320px] sm:h-[360px]'
+            : 'h-[280px] sm:h-[340px]'
+        }`}
       >
         {!error ? (
           <video
@@ -371,6 +385,21 @@ export default function DaVinciPreviewPlayer({
           </div>
 
           <div className="flex items-center gap-2">
+            {embedded && (
+              <button
+                type="button"
+                onClick={() => setHoverPlayEnabled((p) => !p)}
+                title="Toggle hover-to-play preview"
+                className={`px-1.5 py-1 rounded-[2px] border text-[10px] cursor-pointer ${
+                  hoverPlayEnabled
+                    ? 'border-emerald-700/70 bg-emerald-950/50 text-emerald-300'
+                    : 'border-zinc-800 bg-zinc-950 text-zinc-500'
+                }`}
+              >
+                Hover {hoverPlayEnabled ? 'ON' : 'OFF'}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={cycleSpeed}

@@ -233,9 +233,6 @@ export default function App() {
 
   const handleSelectGalleryFile = useCallback((file) => {
     setSelectedFile(file)
-    if (file) {
-      setActiveTool('media_bin')
-    }
   }, [])
 
   const handleUpdate = async () => {
