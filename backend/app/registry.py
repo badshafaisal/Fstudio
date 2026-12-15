@@ -12,6 +12,7 @@ FEATURE_REGISTRY: list[str] = [
     "inbox",
     "downloader",
     "tools",
+    "voice",
 ]
 
 LOADED_FEATURES: list[str] = []

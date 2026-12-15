@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  AudioLines,
   Download,
   FileAudio,
   FileText,
@@ -30,6 +31,14 @@ export const STUDIO_TOOLS = [
     description: 'Write & edit scripts, prompts & .srt files',
     icon: FileText,
     accent: 'text-info',
+    soon: false,
+  },
+  {
+    id: 'voice_studio',
+    label: 'Voice Studio',
+    description: 'Chatterbox Main 500M voiceover & cloning (GPU)',
+    icon: AudioLines,
+    accent: 'text-accent',
     soon: false,
   },
   {

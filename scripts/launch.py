@@ -170,12 +170,36 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="StudioOS cross-platform launcher")
     parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default=None)
     parser.add_argument("--check", action="store_true", help="Verify environment without starting servers")
+    parser.add_argument(
+        "--test-voice",
+        action="store_true",
+        help="Run a live Chatterbox-Turbo NVIDIA GPU terminal benchmark test",
+    )
     args = parser.parse_args()
 
     env, device = build_runtime_env(args.device)
 
     if args.check:
         return run_self_check(env, device)
+
+    if args.test_voice:
+        if device != "cuda":
+            print("BLOCKED: --test-voice requires GPU mode (run_gpu.sh --test-voice / run_gpu.bat --test-voice).")
+            return 1
+        tts_py = (
+            ROOT_DIR / "runtime" / "venv-tts" / "Scripts" / "python.exe"
+            if os.name == "nt"
+            else ROOT_DIR / "runtime" / "venv-tts" / "bin" / "python"
+        )
+        if not tts_py.is_file():
+            print("Voice Engine is not installed yet. Open Voice Studio in StudioOS and click 'Auto-Install Engine (GPU)'.")
+            return 1
+        res = subprocess.run(
+            [str(tts_py), str(ROOT_DIR / "scripts" / "test_voice_gpu.py")],
+            env=env,
+            cwd=str(ROOT_DIR),
+        )
+        return res.returncode
 
     host = env.get("BACKEND_HOST", "127.0.0.1")
     backend_port = env.get("BACKEND_PORT", "8000")

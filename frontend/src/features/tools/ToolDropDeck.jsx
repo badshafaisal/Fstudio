@@ -16,6 +16,7 @@ import { ToolDeckShell } from '../../components/layout'
 import { Alert, Badge, Button, DropZone, IconButton, MediaKindIcon, Select } from '../../components/ui'
 import { DownloaderPanel } from '../downloader/DownloaderModal.jsx'
 import GlobalInboxDeck from '../inbox/GlobalInboxDeck.jsx'
+import VoiceStudioDeck from '../voice/VoiceStudioDeck.jsx'
 
 function collectAllFiles(node) {
   if (!node?.children) return []
@@ -245,6 +246,19 @@ export default function ToolDropDeck({
           </div>
         )}
       </ToolDeckShell>
+    )
+  }
+
+  // 0.5 AI Voice Studio (Chatterbox-Turbo 350M — GPU-only isolated engine)
+  if (activeTool === 'voice_studio') {
+    return (
+      <VoiceStudioDeck
+        currentProject={currentProject}
+        droppedFile={droppedFile}
+        onClose={() => onSelectTool('media_bin')}
+        onRefreshProjects={onRefreshProjects}
+        onNotify={onNotify}
+      />
     )
   }
 

@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     groq_api_key: str = ""
     openrouter_api_key: str = ""
+    hf_token: str = ""
     download_proxy: str = ""
 
     model_config = SettingsConfigDict(
@@ -81,6 +82,16 @@ class Settings(BaseSettings):
         if os.name == "nt":
             return self.resolved_runtime_dir / "venv" / "Scripts" / "python.exe"
         return self.resolved_runtime_dir / "venv" / "bin" / "python"
+
+    @property
+    def venv_tts_dir(self) -> Path:
+        return self.resolved_runtime_dir / "venv-tts"
+
+    @property
+    def venv_tts_python_bin(self) -> Path:
+        if os.name == "nt":
+            return self.venv_tts_dir / "Scripts" / "python.exe"
+        return self.venv_tts_dir / "bin" / "python"
 
     @property
     def node_bin_dir(self) -> Path:
