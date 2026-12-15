@@ -17,7 +17,7 @@ export default function ToolDeckShell({
     <Panel
       animate
       dropActive={dropActive}
-      className={`px-3 py-2.5 space-y-2 ${className}`}
+      className={`px-3.5 py-2.5 space-y-2.5 ${className}`}
       {...props}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

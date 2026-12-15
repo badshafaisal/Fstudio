@@ -294,7 +294,7 @@ export function DownloaderPanel({
             >
               {scopedSubfolderOptions.map((opt) => (
                 <option key={opt.path} value={opt.path}>
-                  📁 {opt.label}
+                  {opt.label}
                 </option>
               ))}
             </Select>
@@ -416,7 +416,7 @@ export function DownloaderPanel({
         </form>
 
         {/* Right: Side-by-Side Compact Background Queue */}
-        <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-line pt-2 lg:pt-0 lg:pl-2.5">
+        <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-line-subtle pt-2 lg:pt-0 lg:pl-2.5">
           <DownloadQueue jobs={jobs} onRefreshJobs={onRefreshJobs} compact />
         </div>
       </div>
@@ -605,7 +605,7 @@ export function DownloaderPanel({
         {error && <Alert tone="error">{error}</Alert>}
       </form>
 
-      <div className="pt-2 border-t border-line">
+      <div className="pt-2.5 border-t border-line-subtle">
         <DownloadQueue jobs={jobs} onRefreshJobs={onRefreshJobs} />
       </div>
     </div>

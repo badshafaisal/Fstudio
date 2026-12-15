@@ -8,7 +8,7 @@ export default function PillTabs({
   segmented = false,
   fullWidth = false,
 }) {
-  const pad = size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-2 py-0.5 text-[11px]'
+  const pad = size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-2.5 py-1 text-[11px]'
   const activeTone =
     tone === 'info' ? 'studio-badge-info font-medium' : 'studio-badge-accent font-medium'
 
@@ -19,7 +19,7 @@ export default function PillTabs({
     : 'inline-flex flex-wrap items-center gap-1'
 
   const frameCls = segmented
-    ? 'p-0.5 rounded-[var(--radius-xs)] border border-line bg-input'
+    ? 'p-0.5 rounded-[var(--radius-sm)] border border-line-subtle bg-input'
     : ''
 
   return (
@@ -32,12 +32,12 @@ export default function PillTabs({
             key={opt.id}
             type="button"
             onClick={() => onChange(opt.id)}
-            className={`inline-flex items-center justify-center gap-1 rounded-[var(--radius-xs)] border cursor-pointer transition-colors ${pad} ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-xs)] border cursor-pointer transition-all ${pad} ${
               active
                 ? activeTone
                 : segmented
                 ? 'border-transparent text-ink-2 hover:text-ink hover:bg-hover'
-                : 'border-line bg-surface text-ink-2 hover:text-ink hover:border-line-strong'
+                : 'border-transparent bg-panel text-ink-2 hover:text-ink hover:bg-hover'
             }`}
           >
             {Icon && <Icon className="w-3 h-3 shrink-0" />}

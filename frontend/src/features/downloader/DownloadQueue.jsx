@@ -82,8 +82,8 @@ export default function DownloadQueue({ jobs, onRefreshJobs, compact = false }) 
             return (
               <div
                 key={job.job_id}
-                className={`rounded-[var(--radius-xs)] border border-line bg-input ${
-                  compact ? 'px-2 py-1.5 space-y-1' : 'p-2.5 space-y-1.5'
+                className={`rounded-[var(--radius-sm)] border border-line-subtle bg-input ${
+                  compact ? 'px-2.5 py-1.5 space-y-1' : 'p-2.5 space-y-1.5'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1.5">

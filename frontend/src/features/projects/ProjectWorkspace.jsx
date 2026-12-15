@@ -22,7 +22,7 @@ export default function ProjectWorkspace({
   onNotify,
 }) {
   return (
-    <main className="flex-1 overflow-y-auto p-3.5 lg:p-4 space-y-3.5">
+    <main className="flex-1 overflow-y-auto p-4 lg:p-5 space-y-4">
       {/* Compact Active Tool Bar (renders ONLY when a tool is selected; 0px in Media Bin!) */}
       <ToolDropDeck
         activeTool={activeTool}
@@ -36,6 +36,7 @@ export default function ProjectWorkspace({
         downloadJobs={downloadJobs}
         onRefreshJobs={onRefreshJobs}
         onRefreshProjects={onRefreshProjects}
+        onSelectFile={setSelectedFile}
         onOpenSettings={onOpenSettings}
         inboxVersion={inboxVersion}
         onNotify={onNotify}
@@ -52,10 +53,12 @@ export default function ProjectWorkspace({
         onNotify={onNotify}
       />
 
-      {/* Draggable & Expandable Floating Preview Window for Video, Image, Audio & Text */}
+      {/* Draggable & Expandable Floating Preview Window for Video, Image, Audio & Live Text Editor */}
       <FloatingPreviewModal
         file={selectedFile}
         onClose={() => setSelectedFile(null)}
+        onRefreshProjects={onRefreshProjects}
+        onNotify={onNotify}
         onSendToTool={(toolId, file) => {
           if (onDropFile) onDropFile(file)
           onSelectTool(toolId)

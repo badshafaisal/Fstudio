@@ -1,7 +1,7 @@
-import { GripVertical, Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { formatBytes } from '../../api/client.js'
 
-const STAGE_HEIGHT_PX = 124
+const STAGE_HEIGHT_PX = 126
 const WIDE_RATIO = 16 / 9
 
 export function justifiedCardStyle(ratio = WIDE_RATIO) {
@@ -30,19 +30,19 @@ export function attachMiniDragGhost(e, item) {
     ghost.style.display = 'inline-flex'
     ghost.style.alignItems = 'center'
     ghost.style.gap = '6px'
-    ghost.style.maxWidth = '136px'
-    ghost.style.padding = '4px 8px'
-    ghost.style.borderRadius = style.getPropertyValue('--radius-xs') || '2px'
-    ghost.style.background = style.getPropertyValue('--bg-overlay') || 'rgba(24,24,27,0.8)'
-    ghost.style.border = `1px solid ${style.getPropertyValue('--accent-border') || '#10b981'}`
-    ghost.style.color = style.getPropertyValue('--text-primary') || '#f4f4f5'
+    ghost.style.maxWidth = '144px'
+    ghost.style.padding = '5px 10px'
+    ghost.style.borderRadius = style.getPropertyValue('--radius-sm') || '8px'
+    ghost.style.background = style.getPropertyValue('--bg-overlay') || 'rgba(18,18,24,0.86)'
+    ghost.style.border = `1px solid ${style.getPropertyValue('--accent-border') || 'rgba(34,211,197,0.35)'}`
+    ghost.style.color = style.getPropertyValue('--text-primary') || '#f2f2f6'
     ghost.style.fontSize = '10px'
     ghost.style.fontFamily = 'ui-sans-serif, system-ui, sans-serif'
     ghost.style.whiteSpace = 'nowrap'
     ghost.style.overflow = 'hidden'
     ghost.style.textOverflow = 'ellipsis'
-    ghost.style.opacity = '0.78'
-    ghost.style.boxShadow = style.getPropertyValue('--shadow-md') || '0 4px 12px rgba(0,0,0,0.4)'
+    ghost.style.opacity = '0.84'
+    ghost.style.boxShadow = style.getPropertyValue('--shadow-md') || '0 6px 18px rgba(0,0,0,0.4)'
 
     const dot = document.createElement('span')
     dot.style.width = '6px'
@@ -59,7 +59,7 @@ export function attachMiniDragGhost(e, item) {
         : item.kind === 'image'
         ? '--purple'
         : '--text-muted'
-    dot.style.background = style.getPropertyValue(colorVar) || '#34d399'
+    dot.style.background = style.getPropertyValue(colorVar) || '#22d3c5'
 
     const label = document.createElement('span')
     label.textContent = item.name
@@ -113,19 +113,19 @@ export default function MediaCard({
         {children}
 
         {topLeftBadges && (
-          <div className="absolute top-1 left-1 flex items-center gap-1 pointer-events-none">
+          <div className="absolute top-1.5 left-1.5 flex items-center gap-1 pointer-events-none">
             {topLeftBadges}
           </div>
         )}
 
         {(onRename || onDelete) && (
-          <div className="absolute top-1 right-1 hidden group-hover:flex items-center gap-0.5">
+          <div className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity duration-150">
             {onRename && (
               <button
                 type="button"
                 onClick={onRename}
                 title="Rename"
-                className="studio-btn studio-btn-subtle p-1 hover:!text-info"
+                className="studio-overlay-pill rounded-[var(--radius-xs)] p-1 text-ink-2 hover:text-info cursor-pointer transition-colors"
               >
                 <Pencil className="w-2.5 h-2.5" />
               </button>
@@ -135,7 +135,7 @@ export default function MediaCard({
                 type="button"
                 onClick={onDelete}
                 title="Delete"
-                className="studio-btn studio-btn-subtle p-1 hover:!text-danger"
+                className="studio-overlay-pill rounded-[var(--radius-xs)] p-1 text-ink-2 hover:text-danger cursor-pointer transition-colors"
               >
                 <Trash2 className="w-2.5 h-2.5" />
               </button>
@@ -144,19 +144,19 @@ export default function MediaCard({
         )}
       </div>
 
-      {/* Uniform Fixed-Height Card Footer */}
+      {/* Clean Seamless Card Footer */}
       <div
         style={{ height: 'var(--card-footer-h)' }}
-        className="shrink-0 px-1.5 flex items-center justify-between gap-1 bg-surface border-t border-line-subtle"
+        className="shrink-0 px-2 flex items-center justify-between gap-1.5 bg-surface"
       >
-        <div className="flex items-center gap-1 min-w-0">
-          {footerIcon || <GripVertical className="w-2.5 h-2.5 text-ink-muted shrink-0" />}
-          <span className="text-[11px] text-ink truncate" title={item.name}>
+        <div className="flex items-center gap-1.5 min-w-0">
+          {footerIcon}
+          <span className="text-[11px] font-medium text-ink truncate" title={item.name}>
             {item.name}
           </span>
         </div>
         {!hideSize && (
-          <span className="text-[9px] text-ink-muted shrink-0">{formatBytes(item.size)}</span>
+          <span className="text-[10px] text-ink-muted shrink-0">{formatBytes(item.size)}</span>
         )}
       </div>
     </div>

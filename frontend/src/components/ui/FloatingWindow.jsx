@@ -9,7 +9,7 @@ export default function FloatingWindow({
   titleIcon = null,
   headerBadges = null,
   headerActions = null,
-  defaultWidth = 'min(740px, calc(100vw - 32px))',
+  defaultWidth = 'min(760px, calc(100vw - 32px))',
   children,
 }) {
   const [maximized, setMaximized] = useState(false)
@@ -60,7 +60,7 @@ export default function FloatingWindow({
   }
 
   const floatingStyle = maximized
-    ? { inset: '12px' }
+    ? { inset: '14px' }
     : pos
     ? { left: `${pos.x}px`, top: `${pos.y}px`, width: defaultWidth }
     : { left: '50%', top: '50%', transform: 'translate(-50%, -50%)', width: defaultWidth }
@@ -71,7 +71,7 @@ export default function FloatingWindow({
         <div
           onClick={onClose}
           className="fixed inset-0 z-40 studio-animate-fade"
-          style={{ backgroundColor: 'var(--bg-backdrop)', backdropFilter: 'blur(2px)' }}
+          style={{ backgroundColor: 'var(--bg-backdrop)', backdropFilter: 'blur(6px)' }}
         />
       )}
 
@@ -79,13 +79,13 @@ export default function FloatingWindow({
         ref={boxRef}
         style={floatingStyle}
         className={`fixed z-50 studio-floating-window studio-animate-pop flex flex-col overflow-hidden ${
-          maximized ? 'h-[calc(100vh-24px)]' : 'max-h-[85vh]'
+          maximized ? 'h-[calc(100vh-28px)]' : 'max-h-[86vh]'
         } ${dragging ? 'select-none studio-card-selected' : ''}`}
       >
         <div
           onPointerDown={handleHeaderPointerDown}
           onDoubleClick={() => setMaximized((m) => !m)}
-          className={`px-3 py-2 border-b border-line bg-surface flex items-center justify-between gap-2 shrink-0 select-none ${
+          className={`px-3.5 py-2.5 border-b border-line-subtle bg-panel flex items-center justify-between gap-2 shrink-0 select-none ${
             maximized ? '' : 'cursor-grab active:cursor-grabbing'
           }`}
         >
@@ -113,7 +113,7 @@ export default function FloatingWindow({
               size="xs"
               onClick={onClose}
               title="Close (Esc)"
-              className="hover:!text-danger"
+              className="hover:text-danger"
             >
               <X className="w-3.5 h-3.5" />
             </IconButton>

@@ -16,18 +16,26 @@ export default function TopHeader({
   return (
     <header
       style={{ height: 'var(--header-h)' }}
-      className="shrink-0 border-b border-line bg-surface px-4 flex items-center justify-between gap-4"
+      className="shrink-0 border-b border-line-subtle bg-surface px-4 flex items-center justify-between gap-4"
     >
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0">
         <button
+          type="button"
           onClick={onBackToHub}
           title="Return to Projects Hub"
-          className="flex items-center gap-1.5 font-semibold text-sm text-ink hover:text-accent cursor-pointer shrink-0 transition-colors"
+          className="flex items-center gap-2 font-semibold text-sm text-ink hover:text-accent cursor-pointer shrink-0 transition-colors"
         >
-          <FolderKanban className="w-4 h-4 text-accent" />
-          <span>StudioOS</span>
+          <span
+            className="w-6 h-6 rounded-[var(--radius-xs)] flex items-center justify-center"
+            style={{ backgroundColor: 'var(--accent-soft)' }}
+          >
+            <FolderKanban className="w-3.5 h-3.5 text-accent" />
+          </span>
+          <span className="tracking-tight">StudioOS</span>
         </button>
-        <span className="text-line-strong">/</span>
+
+        <span className="text-ink-muted/50 text-xs">/</span>
+
         <span className="text-xs text-ink-2 truncate" title={projectsRoot?.path || ''}>
           {currentProject
             ? selectedFile
@@ -57,14 +65,14 @@ export default function TopHeader({
           ) : (
             <>
               <Download className="w-3.5 h-3.5 text-accent" />
-              <span>Download URL</span>
+              <span>Download</span>
             </>
           )}
         </Button>
 
         {health && (
-          <Badge tone="accent" size="sm" className="uppercase">
-            <Cpu className="w-3 h-3" />
+          <Badge tone="neutral" size="sm" className="uppercase">
+            <Cpu className="w-3 h-3 text-accent" />
             <span>
               {health.compute_device} ({health.cuda_devices})
             </span>

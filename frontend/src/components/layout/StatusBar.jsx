@@ -15,16 +15,16 @@ export default function StatusBar({
   return (
     <footer
       style={{ height: 'var(--statusbar-h)' }}
-      className="shrink-0 border-t border-line bg-surface px-3 flex items-center justify-between gap-4 text-[11px] text-ink-muted"
+      className="shrink-0 border-t border-line-subtle bg-canvas px-4 flex items-center justify-between gap-4 text-[11px] text-ink-muted"
     >
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0">
         <span className="inline-flex items-center gap-1.5 truncate">
           <FolderOpen className="w-3 h-3 text-accent shrink-0" />
           <span className="font-mono text-ink-2 truncate">{targetLabel}</span>
         </span>
         {currentProject && (
           <span className="hidden sm:inline text-ink-muted">
-            · {folderCount} root {folderCount === 1 ? 'folder' : 'folders'}
+            · {folderCount} {folderCount === 1 ? 'folder' : 'folders'}
           </span>
         )}
       </div>
@@ -39,7 +39,7 @@ export default function StatusBar({
           </span>
         )}
         {health && (
-          <span className="inline-flex items-center gap-1 text-ink-2 uppercase">
+          <span className="inline-flex items-center gap-1 text-ink-muted uppercase">
             <Cpu className="w-3 h-3 text-accent" />
             {health.compute_device}
           </span>

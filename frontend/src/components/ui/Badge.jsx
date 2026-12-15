@@ -8,9 +8,9 @@ export default function Badge({
 }) {
   const sizeCls =
     size === 'xxs'
-      ? 'px-1 py-0.5 text-[9px] leading-none'
+      ? 'px-1.5 py-0.5 text-[9px] leading-none'
       : size === 'sm'
-      ? 'px-2 py-0.5 text-xs'
+      ? 'px-2 py-1 text-[11px] leading-none'
       : 'px-1.5 py-0.5 text-[10px] leading-none'
 
   return (

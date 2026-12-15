@@ -102,6 +102,42 @@ export default function DaVinciPreviewPlayer({
     v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + delta))
   }, [])
 
+  const toggleMute = useCallback(() => {
+    const v = videoRef.current
+    if (!v) return
+    const nextMuted = !userMutedRef.current
+    userMutedRef.current = nextMuted
+    v.muted = nextMuted
+    setMuted(nextMuted)
+    if (!nextMuted && volumeRef.current <= 0.01) {
+      volumeRef.current = 0.85
+      v.volume = 0.85
+      setVolume(0.85)
+    }
+  }, [])
+
+  // CapCut / Pro Editor keyboard transport shortcuts (Space, Left/Right, M)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = document.activeElement?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.code === 'Space') {
+        e.preventDefault()
+        togglePlay()
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        seekBy(-5)
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        seekBy(5)
+      } else if (e.key === 'm' || e.key === 'M') {
+        toggleMute()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [togglePlay, seekBy, toggleMute])
+
   const handleStageMouseEnter = () => {
     const v = videoRef.current
     if (!v || !hoverPlayEnabled || manualPlayRef.current || error) return
@@ -150,20 +186,6 @@ export default function DaVinciPreviewPlayer({
     }
   }
 
-  const toggleMute = () => {
-    const v = videoRef.current
-    if (!v) return
-    const nextMuted = !muted
-    userMutedRef.current = nextMuted
-    v.muted = nextMuted
-    setMuted(nextMuted)
-    if (!nextMuted && volumeRef.current <= 0.01) {
-      volumeRef.current = 0.85
-      v.volume = 0.85
-      setVolume(0.85)
-    }
-  }
-
   const cycleSpeed = () => {
     const idx = SPEEDS.indexOf(speed)
     const next = SPEEDS[(idx + 1) % SPEEDS.length]
@@ -189,12 +211,12 @@ export default function DaVinciPreviewPlayer({
       className={
         embedded
           ? 'flex-1 min-h-0 flex flex-col bg-canvas overflow-hidden'
-          : 'rounded-[var(--radius-sm)] border border-line bg-canvas overflow-hidden flex flex-col'
+          : 'rounded-[var(--radius-md)] border border-line-subtle bg-canvas overflow-hidden flex flex-col'
       }
     >
       {/* Monitor Header Strip (standalone mode) */}
       {!embedded && (
-        <div className="px-3 py-2 border-b border-line bg-surface flex items-center justify-between gap-2">
+        <div className="px-3.5 py-2.5 border-b border-line-subtle bg-panel flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Film className="w-3.5 h-3.5 text-info shrink-0" />
             <span className="text-xs font-medium text-ink truncate" title={file.path}>
@@ -212,10 +234,10 @@ export default function DaVinciPreviewPlayer({
 
           <div className="flex items-center gap-1.5 shrink-0">
             <Button
-              variant={hoverPlayEnabled ? 'primary' : 'subtle'}
+              variant={hoverPlayEnabled ? 'primary' : 'ghost'}
               size="xs"
               onClick={() => setHoverPlayEnabled((p) => !p)}
-              title="Toggle DaVinci hover-to-play preview"
+              title="Toggle hover-to-play preview"
             >
               Hover Play {hoverPlayEnabled ? 'ON' : 'OFF'}
             </Button>
@@ -252,7 +274,7 @@ export default function DaVinciPreviewPlayer({
         </div>
       )}
 
-      {/* Video Cinema Stage (stays cinema-dark across all themes) */}
+      {/* Cinema Video Stage */}
       <div
         onMouseEnter={handleStageMouseEnter}
         onMouseLeave={handleStageMouseLeave}
@@ -280,7 +302,6 @@ export default function DaVinciPreviewPlayer({
               v.muted = userMutedRef.current
               v.playbackRate = speed
               setLoading(false)
-              // Auto-play with sound immediately when opened from a gallery click
               if (embedded) {
                 playWithAudioPreference(true)
               }
@@ -312,7 +333,6 @@ export default function DaVinciPreviewPlayer({
           </div>
         )}
 
-        {/* Center Play Overlay when Paused */}
         {!playing && !loading && !error && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div
@@ -324,37 +344,39 @@ export default function DaVinciPreviewPlayer({
           </div>
         )}
 
-        {/* Live Timecode Overlay (DaVinci Resolve Style) */}
         {!error && (
-          <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-[var(--radius-xs)] studio-overlay-pill font-mono text-[11px] pointer-events-none">
+          <div className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full studio-overlay-pill font-mono text-[11px] pointer-events-none">
             {formatTimecode(currentTime)}{' '}
             <span className="text-ink-muted">/ {formatTimecode(duration)}</span>
           </div>
         )}
       </div>
 
-      {/* DaVinci-Style Scrubber + Transport Controls */}
-      <div className="px-3 py-2 bg-surface border-t border-line space-y-2 shrink-0">
-        {/* Timeline Scrubber */}
+      {/* CapCut-Style Minimal Scrubber + Transport Controls */}
+      <div className="px-3.5 py-2.5 bg-surface border-t border-line-subtle space-y-2 shrink-0">
+        {/* Pill Timeline Scrubber */}
         <div
           ref={trackRef}
           onClick={handleSeekClick}
           onMouseMove={handleTrackMouseMove}
           onMouseLeave={() => setHoverTime(null)}
-          className="relative h-3 flex items-center cursor-pointer"
+          className="relative h-3.5 flex items-center cursor-pointer group/track"
         >
-          <div className="w-full h-1 rounded-[1px] bg-elevated overflow-hidden relative">
-            <div className="h-full bg-accent-solid" style={{ width: `${progressPct}%` }} />
+          <div className="w-full h-1 group-hover/track:h-1.5 transition-all rounded-full bg-elevated overflow-hidden relative">
+            <div
+              className="h-full rounded-full bg-accent-solid"
+              style={{ width: `${progressPct}%` }}
+            />
           </div>
 
           <div
-            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-accent border border-canvas pointer-events-none"
+            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-accent border-2 border-surface transition-transform group-hover/track:scale-125 pointer-events-none"
             style={{ left: `${progressPct}%`, boxShadow: 'var(--shadow-sm)' }}
           />
 
           {hoverTime !== null && (
             <div
-              className="absolute -top-6 -translate-x-1/2 px-1.5 py-0.5 rounded-[var(--radius-xs)] studio-overlay-pill font-mono text-[10px] pointer-events-none"
+              className="absolute -top-6 -translate-x-1/2 px-2 py-0.5 rounded-full studio-overlay-pill font-mono text-[10px] pointer-events-none"
               style={{ left: `${hoverPct}%` }}
             >
               {formatTimecode(hoverTime)}
@@ -362,10 +384,10 @@ export default function DaVinciPreviewPlayer({
           )}
         </div>
 
-        {/* Transport Bar */}
+        {/* Clean Borderless Transport Bar */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <IconButton variant="subtle" size="sm" onClick={() => seekBy(-5)} title="Back 5s">
+          <div className="flex items-center gap-1">
+            <IconButton variant="ghost" size="sm" onClick={() => seekBy(-5)} title="Back 5s (←)">
               <SkipBack className="w-3.5 h-3.5" />
             </IconButton>
 
@@ -373,7 +395,8 @@ export default function DaVinciPreviewPlayer({
               variant="primary"
               size="sm"
               onClick={togglePlay}
-              title={playing ? 'Pause' : 'Play'}
+              title={playing ? 'Pause (Space)' : 'Play (Space)'}
+              className="rounded-full px-3.5"
             >
               {playing ? (
                 <>
@@ -388,19 +411,19 @@ export default function DaVinciPreviewPlayer({
               )}
             </Button>
 
-            <IconButton variant="subtle" size="sm" onClick={() => seekBy(5)} title="Forward 5s">
+            <IconButton variant="ghost" size="sm" onClick={() => seekBy(5)} title="Forward 5s (→)">
               <SkipForward className="w-3.5 h-3.5" />
             </IconButton>
 
-            <span className="ml-1 font-mono text-[11px] text-ink-2">
+            <span className="ml-1.5 font-mono text-[11px] text-ink-muted">
               {formatTimecode(currentTime)} / {formatTimecode(duration)}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             {embedded && (
               <Button
-                variant={hoverPlayEnabled ? 'primary' : 'subtle'}
+                variant={hoverPlayEnabled ? 'primary' : 'ghost'}
                 size="xs"
                 onClick={() => setHoverPlayEnabled((p) => !p)}
                 title="Toggle hover-to-play preview"
@@ -410,7 +433,7 @@ export default function DaVinciPreviewPlayer({
             )}
 
             <Button
-              variant="subtle"
+              variant="ghost"
               size="xs"
               onClick={cycleSpeed}
               title="Playback speed"
@@ -420,7 +443,7 @@ export default function DaVinciPreviewPlayer({
             </Button>
 
             <IconButton
-              variant="subtle"
+              variant="ghost"
               size="sm"
               active={loop}
               onClick={() => setLoop((l) => !l)}
@@ -429,13 +452,13 @@ export default function DaVinciPreviewPlayer({
               <Repeat className="w-3.5 h-3.5" />
             </IconButton>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 px-1">
               <IconButton
                 variant="ghost"
                 size="xs"
                 onClick={toggleMute}
-                title={muted ? 'Unmute' : 'Mute'}
-                className={muted ? '!text-danger' : ''}
+                title={muted ? 'Unmute (M)' : 'Mute (M)'}
+                className={muted ? 'text-danger' : ''}
               >
                 {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
               </IconButton>
@@ -450,7 +473,7 @@ export default function DaVinciPreviewPlayer({
               />
             </div>
 
-            <IconButton variant="subtle" size="sm" onClick={toggleFullscreen} title="Fullscreen">
+            <IconButton variant="ghost" size="sm" onClick={toggleFullscreen} title="Fullscreen">
               <Maximize2 className="w-3.5 h-3.5" />
             </IconButton>
           </div>

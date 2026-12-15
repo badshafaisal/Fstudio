@@ -164,7 +164,7 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
             <>
               {/* 0. Appearance / Theme */}
               {onChangeTheme && (
-                <div className="pb-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
+                <div className="pb-3.5 border-b border-line-subtle flex flex-wrap items-center justify-between gap-2">
                   <div className="space-y-0.5">
                     <label className="text-xs font-medium text-ink inline-flex items-center gap-1.5">
                       <Palette className="w-3.5 h-3.5 text-accent" />
@@ -186,7 +186,7 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
                 </div>
 
                 {prefs && (
-                  <div className="rounded-[var(--radius-xs)] border border-line bg-input px-2.5 py-1.5 text-[11px] text-ink-2 flex items-center gap-2">
+                  <div className="rounded-[var(--radius-xs)] border border-line-subtle bg-input px-2.5 py-1.5 text-[11px] text-ink-2 flex items-center gap-2">
                     <span className="text-ink-muted shrink-0">Active:</span>
                     <span className="font-mono text-accent truncate" title={prefs.projects_dir}>
                       {prefs.projects_dir}
@@ -231,7 +231,7 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
               </div>
 
               {/* 2. Global Downloads / Watch Folder */}
-              <div className="pt-3 border-t border-line space-y-2">
+              <div className="pt-3.5 border-t border-line-subtle space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-medium text-ink inline-flex items-center gap-1.5">
                     <FolderDown className="w-3.5 h-3.5 text-info" />
@@ -241,7 +241,7 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
                 </div>
 
                 {prefs && (
-                  <div className="rounded-[var(--radius-xs)] border border-line bg-input px-2.5 py-1.5 text-[11px] text-ink-2 flex items-center gap-2">
+                  <div className="rounded-[var(--radius-xs)] border border-line-subtle bg-input px-2.5 py-1.5 text-[11px] text-ink-2 flex items-center gap-2">
                     <span className="text-ink-muted shrink-0">Watching:</span>
                     <span className="font-mono text-info truncate" title={prefs.global_inbox_dir}>
                       {prefs.global_inbox_dir}
@@ -290,8 +290,8 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
 
               {/* Cross-Platform OS Folder Browser */}
               {browserTarget && (
-                <div className="rounded-[var(--radius-sm)] border border-line bg-input overflow-hidden studio-animate-deck">
-                  <div className="px-2.5 py-1.5 border-b border-line bg-panel text-[11px] text-ink-2 flex items-center justify-between">
+                <div className="rounded-[var(--radius-sm)] border border-line-subtle bg-input overflow-hidden studio-animate-deck">
+                  <div className="px-3 py-2 border-b border-line-subtle bg-panel text-[11px] text-ink-2 flex items-center justify-between">
                     <span>
                       Selecting:{' '}
                       <strong className={browserTarget === 'inbox' ? 'text-info' : 'text-accent'}>
@@ -318,7 +318,7 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
                     </div>
                   )}
 
-                  <div className="px-2.5 py-2 border-b border-line flex items-center justify-between gap-2">
+                  <div className="px-2.5 py-2 border-b border-line-subtle flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <IconButton
                         variant="secondary"
@@ -403,8 +403,8 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
           )}
         </div>
 
-        <div className="px-4 py-3 border-t border-line flex items-center justify-end gap-2 shrink-0 bg-panel">
-          <Button variant="secondary" size="md" onClick={onClose}>
+        <div className="px-5 py-3 border-t border-line-subtle flex items-center justify-end gap-2 shrink-0 bg-panel">
+          <Button variant="ghost" size="md" onClick={onClose}>
             Cancel
           </Button>
           <Button

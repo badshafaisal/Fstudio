@@ -30,39 +30,44 @@ export function FolderCard({
       }`}
     >
       <div className="flex items-start justify-between gap-1">
-        <div className="w-8 h-8 rounded-[var(--radius-xs)] border border-line-subtle bg-input flex items-center justify-center shrink-0">
+        <div
+          className="w-8 h-8 rounded-[var(--radius-xs)] flex items-center justify-center shrink-0"
+          style={{ backgroundColor: 'var(--accent-soft)' }}
+        >
           <Folder className="w-4 h-4 text-accent" />
         </div>
 
-        <Badge
-          tone={fileCount > 0 ? 'accent' : 'neutral'}
-          mono
-          className="group-hover:hidden"
-        >
-          {fileCount}
-        </Badge>
+        <div className="relative h-6 flex items-center">
+          <Badge
+            tone={fileCount > 0 ? 'accent' : 'neutral'}
+            mono
+            className="transition-opacity duration-150 group-hover:opacity-0"
+          >
+            {fileCount}
+          </Badge>
 
-        <div className="hidden group-hover:flex items-center gap-0.5 shrink-0">
-          {onRename && (
-            <button
-              type="button"
-              onClick={onRename}
-              title="Rename"
-              className="studio-btn studio-btn-subtle p-1 hover:!text-info"
-            >
-              <Pencil className="w-2.5 h-2.5" />
-            </button>
-          )}
-          {onDelete && (
-            <button
-              type="button"
-              onClick={onDelete}
-              title="Delete"
-              className="studio-btn studio-btn-subtle p-1 hover:!text-danger"
-            >
-              <Trash2 className="w-2.5 h-2.5" />
-            </button>
-          )}
+          <div className="absolute right-0 top-0 flex items-center gap-0.5 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity duration-150">
+            {onRename && (
+              <button
+                type="button"
+                onClick={onRename}
+                title="Rename"
+                className="studio-btn studio-btn-ghost p-1 hover:text-info"
+              >
+                <Pencil className="w-3 h-3" />
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                onClick={onDelete}
+                title="Delete"
+                className="studio-btn studio-btn-ghost p-1 hover:text-danger"
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -105,11 +110,11 @@ export function BackFolderCard({
           : 'border-line hover:border-line-strong bg-panel hover:bg-elevated'
       }`}
     >
-      <div className="w-8 h-8 rounded-[var(--radius-xs)] border border-line bg-surface flex items-center justify-center shrink-0">
+      <div className="w-8 h-8 rounded-[var(--radius-xs)] bg-elevated flex items-center justify-center shrink-0">
         <ArrowLeft className="w-4 h-4 text-ink-2 group-hover:text-accent group-hover:-translate-x-0.5 transition-transform" />
       </div>
       <div className="min-w-0 space-y-0.5">
-        <p className="text-xs font-medium text-ink-2 group-hover:text-ink">Back</p>
+        <p className="text-xs font-medium text-ink-2 group-hover:text-ink transition-colors">Back</p>
         <p className={`text-[10px] truncate ${dropActive ? 'text-accent font-medium' : 'text-ink-muted'}`}>
           {dropActive ? 'Move up' : parentLabel}
         </p>

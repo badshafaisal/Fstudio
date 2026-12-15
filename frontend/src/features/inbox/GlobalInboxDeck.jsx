@@ -191,7 +191,7 @@ export default function GlobalInboxDeck({
             </option>
           </Select>
 
-          <div className="px-2 py-1 rounded-[var(--radius-xs)] border border-line bg-input">
+          <div className="px-2 py-1 rounded-[var(--radius-xs)] border border-line-subtle bg-input">
             <Checkbox
               label="Auto .mov"
               checked={convertMov}
@@ -221,7 +221,13 @@ export default function GlobalInboxDeck({
               Up
             </Button>
           )}
-          <PillTabs tone="info" options={FILTERS} value={kindFilter} onChange={setKindFilter} />
+          <PillTabs
+            segmented
+            tone="info"
+            options={FILTERS}
+            value={kindFilter}
+            onChange={setKindFilter}
+          />
         </div>
 
         <SearchInput

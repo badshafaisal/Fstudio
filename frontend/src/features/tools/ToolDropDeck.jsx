@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Download,
   FileAudio,
+  FilePlus,
+  FileText,
   Film,
   Sparkles,
   Subtitles,
@@ -11,7 +13,7 @@ import {
 } from 'lucide-react'
 import { API_URL } from '../../api/client.js'
 import { ToolDeckShell } from '../../components/layout'
-import { Alert, Badge, Button, DropZone, IconButton, Select } from '../../components/ui'
+import { Alert, Badge, Button, DropZone, IconButton, MediaKindIcon, Select } from '../../components/ui'
 import { DownloaderPanel } from '../downloader/DownloaderModal.jsx'
 import GlobalInboxDeck from '../inbox/GlobalInboxDeck.jsx'
 
@@ -56,6 +58,7 @@ export default function ToolDropDeck({
   downloadJobs,
   onRefreshJobs,
   onRefreshProjects,
+  onSelectFile,
   onOpenSettings,
   inboxVersion,
   onNotify,
@@ -71,6 +74,11 @@ export default function ToolDropDeck({
 
   const projectVideos = useMemo(
     () => collectAllFiles(currentProject).filter((f) => f.kind === 'video'),
+    [currentProject]
+  )
+  const projectTextFiles = useMemo(
+    () =>
+      collectAllFiles(currentProject).filter((f) => f.kind === 'text' || f.kind === 'subtitle'),
     [currentProject]
   )
   const audioFolders = useMemo(() => collectAudioSubfolders(currentProject), [currentProject])
@@ -154,6 +162,90 @@ export default function ToolDropDeck({
     } finally {
       setConvertingAudio(false)
     }
+  }
+
+  // 0. Quick Script & Prompt Editor Deck (1-click open or create script)
+  if (activeTool === 'script_editor') {
+    const scriptsFolderExists = (currentProject?.children || []).some(
+      (c) => c.type === 'folder' && c.name === '01_Scripts_and_Prompts'
+    )
+    const defaultScriptFolder = scriptsFolderExists
+      ? `${currentProject.path}/01_Scripts_and_Prompts`
+      : currentProject.path
+
+    const handleNewScript = async () => {
+      const name = window.prompt('New script or prompt filename:', 'new_script.md')
+      if (!name || !name.trim()) return
+      const trimmed = name.trim()
+      const targetPath = `${defaultScriptFolder}/${trimmed}`
+      try {
+        const res = await fetch(`${API_URL}/api/projects/file`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: targetPath, content: '' }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.detail || 'Failed to create file')
+        await onRefreshProjects()
+        if (onSelectFile) {
+          const lower = trimmed.toLowerCase()
+          onSelectFile({
+            name: trimmed,
+            path: data.path || targetPath,
+            type: 'file',
+            kind:
+              lower.endsWith('.srt') || lower.endsWith('.vtt') || lower.endsWith('.ass')
+                ? 'subtitle'
+                : 'text',
+            size: 0,
+          })
+        }
+        if (onNotify) onNotify(`Created "${trimmed}"`, 'success')
+      } catch (err) {
+        if (onNotify) onNotify(err.message, 'error')
+      }
+    }
+
+    return (
+      <ToolDeckShell
+        title="Script Editor"
+        subtitle="· Click any file to edit live (Ctrl+S to save)"
+        icon={FileText}
+        iconClassName="text-info"
+        onClose={() => onSelectTool('media_bin')}
+        headerExtra={
+          <Button
+            variant="primary"
+            size="xs"
+            icon={FilePlus}
+            onClick={handleNewScript}
+          >
+            New Script
+          </Button>
+        }
+      >
+        {projectTextFiles.length === 0 ? (
+          <p className="text-xs text-ink-muted py-1">
+            No scripts or text files in this project yet. Click &ldquo;New Script&rdquo; to create one.
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {projectTextFiles.map((f) => (
+              <Button
+                key={f.path}
+                variant="secondary"
+                size="xs"
+                onClick={() => onSelectFile && onSelectFile(f)}
+                title={f.path}
+              >
+                <MediaKindIcon kind={f.kind} className="w-3 h-3 shrink-0" />
+                <span className="max-w-[180px] truncate">{f.name}</span>
+              </Button>
+            ))}
+          </div>
+        )}
+      </ToolDeckShell>
+    )
   }
 
   // 1. Ultra-Compact Side-by-Side URL Downloader Bar
@@ -262,7 +354,7 @@ export default function ToolDropDeck({
           <Select value={audioTarget} onChange={(e) => setAudioTarget(e.target.value)}>
             {audioFolders.map((f) => (
               <option key={f.path} value={f.path}>
-                📁 {f.label}
+                {f.label}
               </option>
             ))}
           </Select>

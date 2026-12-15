@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUp,
   ChevronRight,
@@ -183,7 +183,7 @@ function DaVinciVideoCard({
 
       {!hovering && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="w-7 h-7 rounded-full studio-overlay-pill flex items-center justify-center">
+          <div className="w-7 h-7 rounded-full studio-overlay-pill flex items-center justify-center opacity-85 group-hover:opacity-100 transition-opacity">
             <Play className="w-3 h-3 text-ink fill-current ml-0.5" />
           </div>
         </div>
@@ -195,8 +195,8 @@ function DaVinciVideoCard({
             className="absolute top-0 bottom-0 w-[1.5px] bg-accent pointer-events-none"
             style={{ left: `${scrubPct}%` }}
           />
-          <div className="absolute bottom-0 left-0 right-0 h-1 bg-stage/80 pointer-events-none">
-            <div className="h-full bg-accent-solid" style={{ width: `${scrubPct}%` }} />
+          <div className="absolute bottom-1 left-1.5 right-1.5 h-1 rounded-full bg-stage/80 overflow-hidden pointer-events-none">
+            <div className="h-full rounded-full bg-accent-solid" style={{ width: `${scrubPct}%` }} />
           </div>
         </>
       )}
@@ -256,6 +256,8 @@ function AudioGalleryCard({
   item,
   selected,
   isDragging,
+  activeAuditionPath,
+  onAuditionStart,
   onSelect,
   onRename,
   onDelete,
@@ -265,12 +267,24 @@ function AudioGalleryCard({
   const audioRef = useRef(null)
   const [playing, setPlaying] = useState(false)
 
+  // Pause automatically when another audio card starts auditioning
+  useEffect(() => {
+    const a = audioRef.current
+    if (a && !a.paused && activeAuditionPath && activeAuditionPath !== item.path) {
+      a.pause()
+    }
+  }, [activeAuditionPath, item.path])
+
   const togglePlay = (e) => {
     e.stopPropagation()
     const a = audioRef.current
     if (!a) return
-    if (a.paused) a.play().catch(() => {})
-    else a.pause()
+    if (a.paused) {
+      onAuditionStart(item.path)
+      a.play().catch(() => {})
+    } else {
+      a.pause()
+    }
   }
 
   return (
@@ -279,7 +293,7 @@ function AudioGalleryCard({
       ratio={1.35}
       selected={selected}
       dragging={isDragging}
-      stageClassName="bg-input flex flex-col items-center justify-center gap-2 px-3"
+      stageClassName="bg-input flex flex-col items-center justify-center gap-2.5 px-3"
       footerIcon={<MediaKindIcon kind="audio" className="w-3 h-3 shrink-0" />}
       onClick={() => onSelect(item)}
       onRename={(e) => onRename(e, item)}
@@ -297,8 +311,8 @@ function AudioGalleryCard({
           <span
             key={idx}
             style={{ height: `${h}%` }}
-            className={`w-1 rounded-[1px] bg-warning transition-opacity ${
-              playing ? 'opacity-100 animate-pulse' : 'opacity-45 group-hover:opacity-80'
+            className={`w-1 rounded-full bg-warning transition-opacity ${
+              playing ? 'opacity-100 animate-pulse' : 'opacity-40 group-hover:opacity-75'
             }`}
           />
         ))}
@@ -335,6 +349,7 @@ export default function MediaGallery({
   const [dropTargetPath, setDropTargetPath] = useState('')
   const [draggingPath, setDraggingPath] = useState('')
   const [externalDropHover, setExternalDropHover] = useState(false)
+  const [activeAuditionPath, setActiveAuditionPath] = useState('')
   const fileInputRef = useRef(null)
 
   const currentFolderPath = activeFolder || currentProject.path
@@ -398,17 +413,31 @@ export default function MediaGallery({
   const handleCreateFile = async () => {
     const name = window.prompt(`New script / text file inside "${currentNode.name}":`, 'script.md')
     if (!name || !name.trim()) return
+    const trimmed = name.trim()
+    const targetPath = `${currentNode.path}/${trimmed}`
     setBusy(true)
     try {
       const res = await fetch(`${API_URL}/api/projects/file`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: `${currentNode.path}/${name.trim()}`, content: '' }),
+        body: JSON.stringify({ path: targetPath, content: '' }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Failed to create file')
       await onRefresh()
-      if (onNotify) onNotify(`Created file "${name.trim()}"`, 'success')
+      const lower = trimmed.toLowerCase()
+      const kind =
+        lower.endsWith('.srt') || lower.endsWith('.vtt') || lower.endsWith('.ass')
+          ? 'subtitle'
+          : 'text'
+      setSelectedFile({
+        name: trimmed,
+        path: data.path || targetPath,
+        type: 'file',
+        kind,
+        size: 0,
+      })
+      if (onNotify) onNotify(`Created "${trimmed}"`, 'success')
     } catch (err) {
       if (onNotify) onNotify(err.message, 'error')
     } finally {
@@ -453,8 +482,14 @@ export default function MediaGallery({
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Rename failed')
+
       if (selectedFile?.path === item.path) {
         setSelectedFile({ ...selectedFile, path: data.path, name: nextName.trim() })
+      } else if (selectedFile?.path?.startsWith(`${item.path}/`)) {
+        setSelectedFile({
+          ...selectedFile,
+          path: `${data.path}${selectedFile.path.slice(item.path.length)}`,
+        })
       }
       await onRefresh()
       if (onNotify) onNotify(`Renamed to "${nextName.trim()}"`, 'success')
@@ -481,7 +516,12 @@ export default function MediaGallery({
       )
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Delete failed')
-      if (selectedFile?.path === item.path) setSelectedFile(null)
+      if (
+        selectedFile?.path === item.path ||
+        selectedFile?.path?.startsWith(`${item.path}/`)
+      ) {
+        setSelectedFile(null)
+      }
       await onRefresh()
       if (onNotify) onNotify(`Deleted "${item.name}"`, 'info')
     } catch (err) {
@@ -532,6 +572,11 @@ export default function MediaGallery({
 
       if (selectedFile?.path === dragged.path) {
         setSelectedFile({ ...selectedFile, path: data.path })
+      } else if (selectedFile?.path?.startsWith(`${dragged.path}/`)) {
+        setSelectedFile({
+          ...selectedFile,
+          path: `${data.path}${selectedFile.path.slice(dragged.path.length)}`,
+        })
       }
       await onRefresh()
       if (onNotify) onNotify(`Moved "${dragged.name}"`, 'success')
@@ -558,16 +603,16 @@ export default function MediaGallery({
           uploadFileList(e.dataTransfer.files, currentNode.path)
         }
       }}
-      className={`space-y-4 rounded-[var(--radius-sm)] transition-colors ${
-        externalDropHover ? 'studio-drop-active border p-2' : ''
+      className={`space-y-4 rounded-[var(--radius-md)] transition-all ${
+        externalDropHover ? 'studio-drop-active border p-2.5' : ''
       }`}
     >
-      {/* Navigation Breadcrumb & Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-line">
+      {/* Navigation Breadcrumb & Minimal Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-line-subtle">
         <div className="flex items-center gap-1 min-w-0 flex-wrap">
           {canGoUp && (
             <IconButton
-              variant={dropTargetPath === parentFolderPath ? 'primary' : 'secondary'}
+              variant={dropTargetPath === parentFolderPath ? 'primary' : 'ghost'}
               size="xs"
               onClick={() => setActiveFolder(parentFolderPath)}
               onDragOver={(e) => {
@@ -577,7 +622,7 @@ export default function MediaGallery({
               onDragLeave={() => setDropTargetPath('')}
               onDrop={(e) => handleMoveToFolder(e, parentFolderPath)}
               title="Up to parent folder (or drop files here to move up)"
-              className="mr-1"
+              className="mr-0.5"
             >
               <ArrowUp className="w-3.5 h-3.5" />
             </IconButton>
@@ -588,7 +633,7 @@ export default function MediaGallery({
             const isDrop = dropTargetPath === crumb.path
             return (
               <div key={crumb.path} className="flex items-center gap-1">
-                {idx > 0 && <ChevronRight className="w-3 h-3 text-ink-muted" />}
+                {idx > 0 && <ChevronRight className="w-3 h-3 text-ink-muted/60" />}
                 <button
                   type="button"
                   onClick={() => setActiveFolder(crumb.path)}
@@ -600,7 +645,7 @@ export default function MediaGallery({
                   }}
                   onDragLeave={() => setDropTargetPath('')}
                   onDrop={(e) => !isLast && handleMoveToFolder(e, crumb.path)}
-                  className={`px-1.5 py-0.5 rounded-[var(--radius-xs)] text-xs cursor-pointer transition-colors ${
+                  className={`px-2 py-0.5 rounded-[var(--radius-xs)] text-xs cursor-pointer transition-colors ${
                     isDrop
                       ? 'studio-drop-active border text-accent'
                       : isLast
@@ -616,26 +661,26 @@ export default function MediaGallery({
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <Button
-            variant="secondary"
+            variant="subtle"
             size="xs"
             icon={FolderPlus}
             iconClassName="text-accent"
             onClick={handleCreateSubfolder}
             disabled={busy}
           >
-            + Folder
+            Folder
           </Button>
           <Button
-            variant="secondary"
+            variant="subtle"
             size="xs"
             icon={FilePlus}
             iconClassName="text-info"
             onClick={handleCreateFile}
             disabled={busy}
           >
-            + File
+            File
           </Button>
           <Button
             variant="secondary"
@@ -648,7 +693,7 @@ export default function MediaGallery({
             Upload
           </Button>
           <IconButton
-            variant="secondary"
+            variant="ghost"
             size="xs"
             onClick={onRefresh}
             disabled={busy}
@@ -674,15 +719,12 @@ export default function MediaGallery({
       {(subfolders.length > 0 || canGoUp) && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+            <h3 className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
               Folders ({subfolders.length})
             </h3>
-            <span className="text-[10px] text-ink-muted">
-              Drop files onto any folder card to move them
-            </span>
           </div>
 
-          <div className="flex flex-wrap gap-2 items-stretch">
+          <div className="flex flex-wrap gap-2.5 items-stretch">
             {canGoUp && (
               <BackFolderCard
                 parentLabel={parentCrumb?.label || 'Parent'}
@@ -728,28 +770,28 @@ export default function MediaGallery({
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-              Media Gallery ({files.length})
+            <h3 className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+              Media ({files.length})
             </h3>
             {showingNested && files.length > 0 && (
-              <span className="text-[10px] text-ink-muted">· including subfolders</span>
+              <span className="text-[10px] text-ink-muted/80">· including subfolders</span>
             )}
           </div>
 
-          <PillTabs options={FILTERS} value={filter} onChange={setFilter} />
+          <PillTabs segmented options={FILTERS} value={filter} onChange={setFilter} />
         </div>
 
         {files.length === 0 ? (
           <EmptyState
             title={
               children.length === 0
-                ? 'This folder is empty.'
-                : 'No media files match this filter in the current folder.'
+                ? 'This folder is empty'
+                : 'No media files match this filter'
             }
             description="Drop files from your computer here, click Upload, or open a subfolder above."
           />
         ) : (
-          <div className="flex flex-wrap gap-2 items-start">
+          <div className="flex flex-wrap gap-2.5 items-start">
             {files.map((item) => {
               const isSelected = selectedFile?.path === item.path
               const isDragging = draggingPath === item.path
@@ -777,6 +819,8 @@ export default function MediaGallery({
                     item={item}
                     selected={isSelected}
                     isDragging={isDragging}
+                    activeAuditionPath={activeAuditionPath}
+                    onAuditionStart={setActiveAuditionPath}
                     onSelect={setSelectedFile}
                     onRename={handleRename}
                     onDelete={handleDelete}

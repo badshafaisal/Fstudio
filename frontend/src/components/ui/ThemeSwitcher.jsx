@@ -11,7 +11,7 @@ export default function ThemeSwitcher({ theme, onChange, showLabels = false, cla
     <div
       role="group"
       aria-label="Theme switcher"
-      className={`inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-xs)] border border-line bg-input ${className}`}
+      className={`inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-sm)] border border-line-subtle bg-input ${className}`}
     >
       {OPTIONS.map((opt) => {
         const Icon = opt.icon
@@ -22,8 +22,8 @@ export default function ThemeSwitcher({ theme, onChange, showLabels = false, cla
             type="button"
             onClick={() => onChange(opt.id)}
             title={`${opt.label} theme`}
-            className={`inline-flex items-center gap-1 rounded-[var(--radius-xs)] border cursor-pointer transition-colors ${
-              showLabels ? 'px-2 py-1 text-[11px]' : 'p-1'
+            className={`inline-flex items-center gap-1 rounded-[var(--radius-xs)] border cursor-pointer transition-all ${
+              showLabels ? 'px-2.5 py-1 text-[11px]' : 'p-1.5'
             } ${
               active
                 ? 'studio-badge-accent font-medium'
