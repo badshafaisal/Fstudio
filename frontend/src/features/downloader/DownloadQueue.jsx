@@ -71,7 +71,11 @@ export default function DownloadQueue({ jobs, onRefreshJobs, compact = false }) 
             : 'Queue is empty. Add URLs and keep editing in the background.'}
         </div>
       ) : (
-        <div className={`space-y-1.5 overflow-y-auto pr-0.5 ${compact ? 'max-h-[82px]' : 'max-h-56'}`}>
+        <div
+          className={`space-y-1.5 studio-scroll pr-0.5 ${
+            compact ? 'flex-1 min-h-[68px]' : 'max-h-56'
+          }`}
+        >
           {jobs.map((job) => {
             const meta = stageMeta(job.status)
             const isRunning = ['queued', 'downloading', 'converting', 'proxying'].includes(

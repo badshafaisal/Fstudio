@@ -163,9 +163,9 @@ export default function App() {
       if (activeFolder) {
         sessionStorage.setItem(`studioos:folder:${activeProjectPath}`, activeFolder)
       }
-      if (selectedFile?.path) {
+      if (selectedFile?.path && selectedFile.source !== 'inbox') {
         sessionStorage.setItem(`studioos:file:${activeProjectPath}`, selectedFile.path)
-      } else if (restoredFileRef.current) {
+      } else if (restoredFileRef.current && !selectedFile) {
         sessionStorage.removeItem(`studioos:file:${activeProjectPath}`)
       }
     } catch {

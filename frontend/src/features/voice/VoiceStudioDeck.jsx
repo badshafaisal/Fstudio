@@ -757,9 +757,9 @@ export default function VoiceStudioDeck({
         </div>
       ) : (
         /* STATE 3: READY -> ELEVENLABS-STYLE MAIN 500M VOICE STUDIO */
-        <form onSubmit={handleGenerate} className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <form onSubmit={handleGenerate} className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch min-h-0 flex-1">
           {/* Left 7 cols: Script + Pause Cues + Reference Voice Clone DropZone */}
-          <div className="lg:col-span-7 space-y-2">
+          <div className="lg:col-span-7 flex flex-col gap-2 min-h-0">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <div className="flex flex-wrap items-center gap-1">
                 <span className="text-[10px] text-ink-muted mr-0.5">Insert pause:</span>
@@ -794,14 +794,14 @@ export default function VoiceStudioDeck({
               )}
             </div>
 
-            <div className="relative">
+            <div className="relative flex-1 min-h-[98px] flex flex-col">
               <Textarea
                 ref={textareaRef}
                 rows={4}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Write or load your English script... Use [pause 0.5s] or [pause 1s] for natural storytelling breaths."
-                className="w-full min-h-[98px]"
+                className="w-full flex-1 min-h-[98px]"
               />
               {durationHint && (
                 <span className="absolute bottom-2 right-2.5 text-[10px] font-mono text-ink-muted pointer-events-none">
@@ -901,7 +901,7 @@ export default function VoiceStudioDeck({
           </div>
 
           {/* Right 5 cols: Delivery Presets + 4 Native Sliders + Output + Queue */}
-          <div className="lg:col-span-5 space-y-2 lg:border-l lg:border-line-subtle lg:pl-3">
+          <div className="lg:col-span-5 flex flex-col gap-2 min-h-0 lg:border-l lg:border-line-subtle lg:pl-3">
             {/* Delivery Presets */}
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] text-ink-muted shrink-0">Delivery</span>
@@ -1031,8 +1031,8 @@ export default function VoiceStudioDeck({
 
             {/* Live Voice Queue with Inline Play/Pause + Audio Scrubber */}
             {generateJobs.length > 0 && (
-              <div className="space-y-1 pt-1 border-t border-line-subtle">
-                <div className="flex items-center justify-between text-[10px] text-ink-muted">
+              <div className="flex-1 min-h-0 flex flex-col gap-1 pt-1 border-t border-line-subtle">
+                <div className="shrink-0 flex items-center justify-between text-[10px] text-ink-muted">
                   <span>Voice Queue ({generateJobs.length})</span>
                   {generateJobs.some((j) =>
                     ['completed', 'error', 'cancelled'].includes(j.status)
@@ -1047,7 +1047,7 @@ export default function VoiceStudioDeck({
                   )}
                 </div>
 
-                <div className="space-y-1.5 max-h-[144px] overflow-y-auto pr-0.5">
+                <div className="space-y-1.5 flex-1 min-h-[84px] studio-scroll pr-0.5">
                   {generateJobs.map((job) => {
                     const running = [
                       'queued',

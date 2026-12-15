@@ -39,7 +39,9 @@ export default function TopHeader({
         <span className="text-xs text-ink-2 truncate" title={projectsRoot?.path || ''}>
           {currentProject
             ? selectedFile
-              ? selectedFile.path
+              ? selectedFile.source === 'inbox'
+                ? `Global Downloads / ${selectedFile.path}`
+                : selectedFile.path
               : activeFolder || currentProject.name
             : 'All Projects'}
         </span>

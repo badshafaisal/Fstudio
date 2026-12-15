@@ -64,7 +64,7 @@ export default function DaVinciPreviewPlayer({
     setCurrentTime(0)
     setDuration(0)
     manualPlayRef.current = false
-  }, [file?.path])
+  }, [file?.source, file?.path])
 
   const playWithAudioPreference = useCallback(async (isManual = false) => {
     const v = videoRef.current
@@ -289,7 +289,7 @@ export default function DaVinciPreviewPlayer({
       >
         {!error ? (
           <video
-            key={file.path}
+            key={`${file.source || 'project'}:${file.path}`}
             ref={videoRef}
             src={srcUrl}
             loop={loop}

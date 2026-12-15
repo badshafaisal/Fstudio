@@ -21,7 +21,7 @@ export default function FloatingPreviewModal({
     setMediaInfo(null)
     setEditorDirty(false)
 
-    if (!file || (file.kind !== 'video' && file.kind !== 'audio')) return
+    if (!file || file.source === 'inbox' || (file.kind !== 'video' && file.kind !== 'audio')) return
     let active = true
     fetch(`${API_URL}/api/files/media-info?path=${encodeURIComponent(file.path)}`)
       .then((res) => (res.ok ? res.json() : null))
@@ -46,7 +46,8 @@ export default function FloatingPreviewModal({
 
   if (!file) return null
 
-  const isTextEditable = file.kind === 'text' || file.kind === 'subtitle'
+  const isInboxFile = file.source === 'inbox'
+  const isTextEditable = !isInboxFile && (file.kind === 'text' || file.kind === 'subtitle')
   const mediaMetaLabel =
     mediaInfo && file.kind === 'video'
       ? [
@@ -75,6 +76,11 @@ export default function FloatingPreviewModal({
       titleIcon={<MediaKindIcon kind={file.kind} className="w-3.5 h-3.5 shrink-0" />}
       headerBadges={
         <>
+          {isInboxFile && (
+            <Badge tone="info" size="xs" className="shrink-0">
+              Global Downloads
+            </Badge>
+          )}
           {editorDirty && (
             <span
               title="Unsaved changes"
@@ -98,18 +104,20 @@ export default function FloatingPreviewModal({
         </>
       }
       headerActions={
-        file.kind === 'video' && onSendToTool ? (
+        !isInboxFile && (file.kind === 'video' || file.kind === 'audio') && onSendToTool ? (
           <>
-            <Button
-              variant="secondary"
-              size="xs"
-              icon={FileAudio}
-              iconClassName="w-3 h-3 text-warning"
-              onClick={() => onSendToTool('video_to_audio', file)}
-              title="Send clip to Video → Audio Converter"
-            >
-              <span className="hidden sm:inline">Audio</span>
-            </Button>
+            {file.kind === 'video' && (
+              <Button
+                variant="secondary"
+                size="xs"
+                icon={FileAudio}
+                iconClassName="w-3 h-3 text-warning"
+                onClick={() => onSendToTool('video_to_audio', file)}
+                title="Send clip to Video → Audio Converter"
+              >
+                <span className="hidden sm:inline">Audio</span>
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="xs"
@@ -131,7 +139,7 @@ export default function FloatingPreviewModal({
             embedded
             maximized={maximized}
             onClose={handleRequestClose}
-            onSendToTool={onSendToTool}
+            onSendToTool={isInboxFile ? undefined : onSendToTool}
           />
         ) : file.kind === 'image' ? (
           <div
@@ -140,7 +148,7 @@ export default function FloatingPreviewModal({
             }`}
           >
             <img
-              src={rawFileUrl(file.path)}
+              src={rawFileUrl(file)}
               alt={file.name}
               onLoad={(e) =>
                 setImgDims({
@@ -168,10 +176,10 @@ export default function FloatingPreviewModal({
             </div>
             <p className="text-xs font-mono text-ink-2 truncate max-w-full">{file.path}</p>
             <audio
-              key={file.path}
+              key={`${file.source || 'project'}:${file.path}`}
               controls
               autoPlay
-              src={rawFileUrl(file.path)}
+              src={rawFileUrl(file)}
               className="w-full max-w-lg h-10"
             />
           </div>

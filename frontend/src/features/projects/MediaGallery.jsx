@@ -1,25 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   ArrowUp,
   ChevronRight,
   FilePlus,
-  Film,
   FolderPlus,
-  Pause,
-  Play,
   RefreshCw,
   Upload,
 } from 'lucide-react'
-import { API_URL, isProxyVideo, rawFileUrl, videoStreamUrl } from '../../api/client.js'
+import { API_URL } from '../../api/client.js'
 import {
   BackFolderCard,
-  Badge,
   Button,
   EmptyState,
   FolderCard,
   IconButton,
-  MediaCard,
-  MediaKindIcon,
+  MediaPreviewCard,
   PillTabs,
   attachMiniDragGhost,
 } from '../../components/ui'
@@ -31,8 +26,6 @@ const FILTERS = [
   { id: 'image', label: 'Images' },
   { id: 'text', label: 'Scripts & Subs' },
 ]
-
-const WIDE_RATIO = 16 / 9
 
 function findFolderNode(root, targetPath) {
   if (!root) return null
@@ -74,265 +67,6 @@ function countFolderStats(folder) {
     }
   }
   return { files, subfolders }
-}
-
-function DaVinciVideoCard({
-  item,
-  selected,
-  isDragging,
-  onSelect,
-  onRename,
-  onDelete,
-  onDragStart,
-  onDragEnd,
-}) {
-  const videoRef = useRef(null)
-  const [hovering, setHovering] = useState(false)
-  const [scrubPct, setScrubPct] = useState(0)
-  const [thumbFailed, setThumbFailed] = useState(false)
-  const [aspectRatio, setAspectRatio] = useState(WIDE_RATIO)
-
-  const streamUrl = videoStreamUrl(item)
-  const proxyVideo = isProxyVideo(item)
-  const ext = item.name.includes('.') ? item.name.split('.').pop().toUpperCase() : 'VID'
-  const isVertical = aspectRatio < 0.85
-
-  const handleMouseEnter = () => {
-    setHovering(true)
-    const v = videoRef.current
-    if (v && !thumbFailed) {
-      v.muted = true
-      v.play().catch(() => {})
-    }
-  }
-
-  const handleMouseMove = (e) => {
-    const v = videoRef.current
-    if (!v || !Number.isFinite(v.duration) || v.duration <= 0) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-    setScrubPct(ratio * 100)
-    v.currentTime = ratio * v.duration
-  }
-
-  const handleMouseLeave = () => {
-    setHovering(false)
-    const v = videoRef.current
-    if (v) {
-      v.pause()
-      if (Number.isFinite(v.duration) && v.duration > 0) {
-        v.currentTime = 0
-      }
-    }
-    setScrubPct(0)
-  }
-
-  return (
-    <MediaCard
-      item={item}
-      ratio={aspectRatio}
-      selected={selected}
-      dragging={isDragging}
-      hideSize={isVertical}
-      stageClassName="bg-stage"
-      stageProps={{
-        onMouseEnter: handleMouseEnter,
-        onMouseMove: handleMouseMove,
-        onMouseLeave: handleMouseLeave,
-      }}
-      onClick={() => onSelect(item)}
-      onRename={(e) => onRename(e, item)}
-      onDelete={(e) => onDelete(e, item)}
-      onDragStart={(e) => onDragStart(e, item)}
-      onDragEnd={onDragEnd}
-      topLeftBadges={
-        <>
-          <Badge tone="info" mono size="xxs" style={{ backgroundColor: 'var(--bg-overlay)' }}>
-            {ext}
-          </Badge>
-          {proxyVideo && !isVertical && (
-            <Badge tone="purple" size="xxs" style={{ backgroundColor: 'var(--bg-overlay)' }}>
-              PROXY
-            </Badge>
-          )}
-        </>
-      }
-    >
-      {!thumbFailed ? (
-        <video
-          ref={videoRef}
-          src={streamUrl}
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          onLoadedMetadata={(e) => {
-            const vw = e.currentTarget.videoWidth
-            const vh = e.currentTarget.videoHeight
-            if (vw > 0 && vh > 0) setAspectRatio(vw / vh)
-          }}
-          onError={() => setThumbFailed(true)}
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-stage-ink-muted">
-          <Film className="w-5 h-5" />
-          <span className="text-[9px]">Preview</span>
-        </div>
-      )}
-
-      {!hovering && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="w-7 h-7 rounded-full studio-overlay-pill flex items-center justify-center opacity-85 group-hover:opacity-100 transition-opacity">
-            <Play className="w-3 h-3 text-ink fill-current ml-0.5" />
-          </div>
-        </div>
-      )}
-
-      {hovering && (
-        <>
-          <div
-            className="absolute top-0 bottom-0 w-[1.5px] bg-accent pointer-events-none"
-            style={{ left: `${scrubPct}%` }}
-          />
-          <div className="absolute bottom-1 left-1.5 right-1.5 h-1 rounded-full bg-stage/80 overflow-hidden pointer-events-none">
-            <div className="h-full rounded-full bg-accent-solid" style={{ width: `${scrubPct}%` }} />
-          </div>
-        </>
-      )}
-    </MediaCard>
-  )
-}
-
-function ImageGalleryCard({
-  item,
-  selected,
-  isDragging,
-  onSelect,
-  onRename,
-  onDelete,
-  onDragStart,
-  onDragEnd,
-}) {
-  const [aspectRatio, setAspectRatio] = useState(1.2)
-  const isVertical = aspectRatio < 0.85
-
-  return (
-    <MediaCard
-      item={item}
-      ratio={aspectRatio}
-      selected={selected}
-      dragging={isDragging}
-      hideSize={isVertical}
-      stageClassName="bg-input flex items-center justify-center"
-      footerIcon={<MediaKindIcon kind="image" className="w-3 h-3 shrink-0" />}
-      onClick={() => onSelect(item)}
-      onRename={(e) => onRename(e, item)}
-      onDelete={(e) => onDelete(e, item)}
-      onDragStart={(e) => onDragStart(e, item)}
-      onDragEnd={onDragEnd}
-      topLeftBadges={
-        <Badge tone="purple" mono size="xxs" style={{ backgroundColor: 'var(--bg-overlay)' }}>
-          IMG
-        </Badge>
-      }
-    >
-      <img
-        src={rawFileUrl(item.path)}
-        alt={item.name}
-        loading="lazy"
-        onLoad={(e) => {
-          const nw = e.currentTarget.naturalWidth
-          const nh = e.currentTarget.naturalHeight
-          if (nw > 0 && nh > 0) setAspectRatio(nw / nh)
-        }}
-        className="w-full h-full object-cover studio-thumb-zoom"
-      />
-    </MediaCard>
-  )
-}
-
-function AudioGalleryCard({
-  item,
-  selected,
-  isDragging,
-  activeAuditionPath,
-  onAuditionStart,
-  onSelect,
-  onRename,
-  onDelete,
-  onDragStart,
-  onDragEnd,
-}) {
-  const audioRef = useRef(null)
-  const [playing, setPlaying] = useState(false)
-
-  // Pause automatically when another audio card starts auditioning
-  useEffect(() => {
-    const a = audioRef.current
-    if (a && !a.paused && activeAuditionPath && activeAuditionPath !== item.path) {
-      a.pause()
-    }
-  }, [activeAuditionPath, item.path])
-
-  const togglePlay = (e) => {
-    e.stopPropagation()
-    const a = audioRef.current
-    if (!a) return
-    if (a.paused) {
-      onAuditionStart(item.path)
-      a.play().catch(() => {})
-    } else {
-      a.pause()
-    }
-  }
-
-  return (
-    <MediaCard
-      item={item}
-      ratio={1.35}
-      selected={selected}
-      dragging={isDragging}
-      stageClassName="bg-input flex flex-col items-center justify-center gap-2.5 px-3"
-      footerIcon={<MediaKindIcon kind="audio" className="w-3 h-3 shrink-0" />}
-      onClick={() => onSelect(item)}
-      onRename={(e) => onRename(e, item)}
-      onDelete={(e) => onDelete(e, item)}
-      onDragStart={(e) => onDragStart(e, item)}
-      onDragEnd={onDragEnd}
-      topLeftBadges={
-        <Badge tone="warning" mono size="xxs">
-          AUDIO
-        </Badge>
-      }
-    >
-      <div className="flex items-end gap-1 h-7">
-        {[40, 75, 55, 95, 65, 85, 45, 70, 90, 50, 60, 35].map((h, idx) => (
-          <span
-            key={idx}
-            style={{ height: `${h}%` }}
-            className={`w-1 rounded-full bg-warning transition-opacity ${
-              playing ? 'opacity-100 animate-pulse' : 'opacity-40 group-hover:opacity-75'
-            }`}
-          />
-        ))}
-      </div>
-
-      <Button variant="warning" size="xs" onClick={togglePlay}>
-        {playing ? <Pause className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5" />}
-        <span>{playing ? 'Pause' : 'Audition'}</span>
-      </Button>
-
-      <audio
-        ref={audioRef}
-        src={rawFileUrl(item.path)}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-        className="hidden"
-      />
-    </MediaCard>
-  )
 }
 
 export default function MediaGallery({
@@ -792,82 +526,21 @@ export default function MediaGallery({
           />
         ) : (
           <div className="flex flex-wrap gap-2.5 items-start">
-            {files.map((item) => {
-              const isSelected = selectedFile?.path === item.path
-              const isDragging = draggingPath === item.path
-
-              if (item.kind === 'video') {
-                return (
-                  <DaVinciVideoCard
-                    key={item.path}
-                    item={item}
-                    selected={isSelected}
-                    isDragging={isDragging}
-                    onSelect={setSelectedFile}
-                    onRename={handleRename}
-                    onDelete={handleDelete}
-                    onDragStart={handleItemDragStart}
-                    onDragEnd={handleItemDragEnd}
-                  />
-                )
-              }
-
-              if (item.kind === 'audio') {
-                return (
-                  <AudioGalleryCard
-                    key={item.path}
-                    item={item}
-                    selected={isSelected}
-                    isDragging={isDragging}
-                    activeAuditionPath={activeAuditionPath}
-                    onAuditionStart={setActiveAuditionPath}
-                    onSelect={setSelectedFile}
-                    onRename={handleRename}
-                    onDelete={handleDelete}
-                    onDragStart={handleItemDragStart}
-                    onDragEnd={handleItemDragEnd}
-                  />
-                )
-              }
-
-              if (item.kind === 'image') {
-                return (
-                  <ImageGalleryCard
-                    key={item.path}
-                    item={item}
-                    selected={isSelected}
-                    isDragging={isDragging}
-                    onSelect={setSelectedFile}
-                    onRename={handleRename}
-                    onDelete={handleDelete}
-                    onDragStart={handleItemDragStart}
-                    onDragEnd={handleItemDragEnd}
-                  />
-                )
-              }
-
-              // Text, Subtitles & Other Files
-              return (
-                <MediaCard
-                  key={item.path}
-                  item={item}
-                  ratio={1.15}
-                  selected={isSelected}
-                  dragging={isDragging}
-                  stageClassName="bg-input flex flex-col items-center justify-center gap-1.5 p-2"
-                  onClick={() => setSelectedFile(item)}
-                  onRename={(e) => handleRename(e, item)}
-                  onDelete={(e) => handleDelete(e, item)}
-                  onDragStart={(e) => handleItemDragStart(e, item)}
-                  onDragEnd={handleItemDragEnd}
-                >
-                  <MediaKindIcon kind={item.kind} className="w-6 h-6 shrink-0" />
-                  <span className="text-[9px] font-mono uppercase text-ink-muted">
-                    {item.name.includes('.') ? `.${item.name.split('.').pop()}` : item.kind}
-                  </span>
-                </MediaCard>
-              )
-            })}
+            {files.map((item) => (
+              <MediaPreviewCard
+                key={item.path}
+                item={item}
+                selected={selectedFile?.source !== 'inbox' && selectedFile?.path === item.path}
+                dragging={draggingPath === item.path}
+                activeAuditionKey={activeAuditionPath}
+                onAuditionStart={setActiveAuditionPath}
+                onSelect={setSelectedFile}
+                onRename={handleRename}
+                onDelete={handleDelete}
+                onDragStart={handleItemDragStart}
+                onDragEnd={handleItemDragEnd}
+              />
+            ))}
           </div>
         )}
       </div>

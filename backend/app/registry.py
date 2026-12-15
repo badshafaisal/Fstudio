@@ -13,6 +13,7 @@ FEATURE_REGISTRY: list[str] = [
     "downloader",
     "tools",
     "voice",
+    "subtitles",
 ]
 
 LOADED_FEATURES: list[str] = []

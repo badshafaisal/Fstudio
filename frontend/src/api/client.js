@@ -9,22 +9,27 @@ export async function apiFetch(path, options = {}) {
   return data
 }
 
-export function rawFileUrl(relPath) {
-  return `${API_URL}/api/projects/raw?path=${encodeURIComponent(relPath)}`
-}
-
-export function videoStreamUrl(item) {
-  if (!item?.path) return ''
-  const lower = (item.name || item.path).toLowerCase()
-  if (lower.endsWith('.mov') || lower.endsWith('.mkv') || lower.endsWith('.avi')) {
-    return `${API_URL}/api/files/preview?path=${encodeURIComponent(item.path)}`
-  }
-  return rawFileUrl(item.path)
+export function rawFileUrl(itemOrPath, source = 'project') {
+  const isObj = Boolean(itemOrPath && typeof itemOrPath === 'object')
+  const relPath = isObj ? itemOrPath.path : itemOrPath
+  const resolvedSource = isObj ? itemOrPath.source || source : source
+  if (!relPath) return ''
+  const endpoint = resolvedSource === 'inbox' ? '/api/inbox/raw' : '/api/projects/raw'
+  return `${API_URL}${endpoint}?path=${encodeURIComponent(relPath)}`
 }
 
 export function isProxyVideo(item) {
   const lower = (item?.name || item?.path || '').toLowerCase()
   return lower.endsWith('.mov') || lower.endsWith('.mkv') || lower.endsWith('.avi')
+}
+
+export function videoStreamUrl(item) {
+  if (!item?.path) return ''
+  if (isProxyVideo(item)) {
+    const endpoint = item.source === 'inbox' ? '/api/inbox/preview' : '/api/files/preview'
+    return `${API_URL}${endpoint}?path=${encodeURIComponent(item.path)}`
+  }
+  return rawFileUrl(item)
 }
 
 export function formatBytes(bytes) {

@@ -4,6 +4,12 @@ import { formatBytes } from '../../api/client.js'
 const STAGE_HEIGHT_PX = 126
 const WIDE_RATIO = 16 / 9
 
+function splitFilename(name = '') {
+  const idx = name.lastIndexOf('.')
+  if (idx <= 0 || idx === name.length - 1) return { stem: name, ext: '' }
+  return { stem: name.slice(0, idx), ext: name.slice(idx) }
+}
+
 export function justifiedCardStyle(ratio = WIDE_RATIO) {
   const safeRatio =
     Number.isFinite(ratio) && ratio > 0 ? Math.max(0.55, Math.min(2.1, ratio)) : WIDE_RATIO
@@ -82,7 +88,10 @@ export default function MediaCard({
   selected = false,
   dragging = false,
   topLeftBadges = null,
+  topRightActions = null,
+  alwaysShowActions = false,
   footerIcon = null,
+  footerMeta = null,
   hideSize = false,
   onClick,
   onRename,
@@ -93,9 +102,13 @@ export default function MediaCard({
   stageProps = {},
   children,
 }) {
+  const { stem, ext } = splitFilename(item.name)
+  const hasActions = Boolean(topRightActions || onRename || onDelete)
+  const metaText = footerMeta !== null ? footerMeta : !hideSize ? formatBytes(item.size) : ''
+
   return (
     <div
-      draggable
+      draggable={Boolean(onDragStart)}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onClick={onClick}
@@ -118,27 +131,37 @@ export default function MediaCard({
           </div>
         )}
 
-        {(onRename || onDelete) && (
-          <div className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity duration-150">
-            {onRename && (
-              <button
-                type="button"
-                onClick={onRename}
-                title="Rename"
-                className="studio-overlay-pill rounded-[var(--radius-xs)] p-1 text-ink-2 hover:text-info cursor-pointer transition-colors"
-              >
-                <Pencil className="w-2.5 h-2.5" />
-              </button>
-            )}
-            {onDelete && (
-              <button
-                type="button"
-                onClick={onDelete}
-                title="Delete"
-                className="studio-overlay-pill rounded-[var(--radius-xs)] p-1 text-ink-2 hover:text-danger cursor-pointer transition-colors"
-              >
-                <Trash2 className="w-2.5 h-2.5" />
-              </button>
+        {hasActions && (
+          <div
+            className={`absolute top-1.5 right-1.5 flex items-center gap-1 transition-opacity duration-150 ${
+              alwaysShowActions
+                ? 'opacity-90 group-hover:opacity-100 group-focus-within:opacity-100'
+                : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto'
+            }`}
+          >
+            {topRightActions || (
+              <>
+                {onRename && (
+                  <button
+                    type="button"
+                    onClick={onRename}
+                    title="Rename"
+                    className="studio-overlay-pill rounded-[var(--radius-xs)] p-1 text-ink-2 hover:text-info cursor-pointer transition-colors"
+                  >
+                    <Pencil className="w-2.5 h-2.5" />
+                  </button>
+                )}
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={onDelete}
+                    title="Delete"
+                    className="studio-overlay-pill rounded-[var(--radius-xs)] p-1 text-ink-2 hover:text-danger cursor-pointer transition-colors"
+                  >
+                    <Trash2 className="w-2.5 h-2.5" />
+                  </button>
+                )}
+              </>
             )}
           </div>
         )}
@@ -149,14 +172,15 @@ export default function MediaCard({
         style={{ height: 'var(--card-footer-h)' }}
         className="shrink-0 px-2 flex items-center justify-between gap-1.5 bg-surface"
       >
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
           {footerIcon}
-          <span className="text-[11px] font-medium text-ink truncate" title={item.name}>
-            {item.name}
+          <span className="studio-filename text-[11px] font-medium text-ink" title={item.name}>
+            <span>{stem}</span>
+            {ext}
           </span>
         </div>
-        {!hideSize && (
-          <span className="text-[10px] text-ink-muted shrink-0">{formatBytes(item.size)}</span>
+        {metaText && (
+          <span className="text-[10px] text-ink-muted shrink-0">{metaText}</span>
         )}
       </div>
     </div>

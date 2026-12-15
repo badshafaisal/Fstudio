@@ -68,10 +68,10 @@ export const STUDIO_TOOLS = [
   {
     id: 'subtitles',
     label: 'Subtitle Studio',
-    description: 'Whisper AI + transparent Alpha .mov',
+    description: 'Whisper AI → .srt & transparent Alpha .mov',
     icon: Subtitles,
     accent: 'text-accent',
-    soon: true,
+    soon: false,
   },
   {
     id: 'image_gen',

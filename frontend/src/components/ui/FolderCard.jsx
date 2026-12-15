@@ -5,6 +5,10 @@ export function FolderCard({
   folder,
   fileCount = 0,
   subCount = 0,
+  subtitle = null,
+  showCountBadge = true,
+  topRightActions = null,
+  alwaysShowActions = false,
   dropActive = false,
   onClick,
   onRename,
@@ -15,9 +19,19 @@ export function FolderCard({
   onDragLeave,
   onDrop,
 }) {
+  const hasActions = Boolean(topRightActions || onRename || onDelete)
+  const metaLabel =
+    dropActive
+      ? 'Drop to move'
+      : subtitle !== null
+      ? subtitle
+      : subCount > 0
+      ? `${fileCount} ${fileCount === 1 ? 'file' : 'files'} · ${subCount} sub`
+      : `${fileCount} ${fileCount === 1 ? 'file' : 'files'}`
+
   return (
     <div
-      draggable
+      draggable={Boolean(onDragStart)}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragOver={onDragOver}
@@ -38,36 +52,54 @@ export function FolderCard({
         </div>
 
         <div className="relative h-6 flex items-center">
-          <Badge
-            tone={fileCount > 0 ? 'accent' : 'neutral'}
-            mono
-            className="transition-opacity duration-150 group-hover:opacity-0"
-          >
-            {fileCount}
-          </Badge>
+          {showCountBadge && (
+            <Badge
+              tone={fileCount > 0 ? 'accent' : 'neutral'}
+              mono
+              className={`transition-opacity duration-150 ${
+                hasActions ? 'group-hover:opacity-0' : ''
+              }`}
+            >
+              {fileCount}
+            </Badge>
+          )}
 
-          <div className="absolute right-0 top-0 flex items-center gap-0.5 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity duration-150">
-            {onRename && (
-              <button
-                type="button"
-                onClick={onRename}
-                title="Rename"
-                className="studio-btn studio-btn-ghost p-1 hover:text-info"
-              >
-                <Pencil className="w-3 h-3" />
-              </button>
-            )}
-            {onDelete && (
-              <button
-                type="button"
-                onClick={onDelete}
-                title="Delete"
-                className="studio-btn studio-btn-ghost p-1 hover:text-danger"
-              >
-                <Trash2 className="w-3 h-3" />
-              </button>
-            )}
-          </div>
+          {hasActions && (
+            <div
+              className={`flex items-center gap-0.5 transition-opacity duration-150 ${
+                showCountBadge ? 'absolute right-0 top-0' : ''
+              } ${
+                alwaysShowActions
+                  ? 'opacity-85 group-hover:opacity-100 group-focus-within:opacity-100'
+                  : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto'
+              }`}
+            >
+              {topRightActions || (
+                <>
+                  {onRename && (
+                    <button
+                      type="button"
+                      onClick={onRename}
+                      title="Rename"
+                      className="studio-btn studio-btn-ghost p-1 hover:text-info"
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                  )}
+                  {onDelete && (
+                    <button
+                      type="button"
+                      onClick={onDelete}
+                      title="Delete"
+                      className="studio-btn studio-btn-ghost p-1 hover:text-danger"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -76,11 +108,7 @@ export function FolderCard({
           {folder.name}
         </p>
         <p className={`text-[10px] truncate ${dropActive ? 'text-accent font-medium' : 'text-ink-muted'}`}>
-          {dropActive
-            ? 'Drop to move'
-            : subCount > 0
-            ? `${fileCount} ${fileCount === 1 ? 'file' : 'files'} · ${subCount} sub`
-            : `${fileCount} ${fileCount === 1 ? 'file' : 'files'}`}
+          {metaLabel}
         </p>
       </div>
     </div>
@@ -103,7 +131,7 @@ export function BackFolderCard({
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       style={{ width: 'var(--back-box-w)' }}
-      title={`Back to ${parentLabel} (or drop files here to move up)`}
+      title={`Back to ${parentLabel}${onDrop ? ' (or drop files here to move up)' : ''}`}
       className={`group shrink-0 rounded-[var(--radius-sm)] border border-dashed p-2.5 flex flex-col justify-between gap-2.5 text-left cursor-pointer select-none transition-all ${
         dropActive
           ? 'studio-drop-active scale-[1.02]'

@@ -6,7 +6,6 @@ import {
   FileText,
   Film,
   Sparkles,
-  Subtitles,
   UploadCloud,
   Wand2,
   X,
@@ -16,6 +15,7 @@ import { ToolDeckShell } from '../../components/layout'
 import { Alert, Badge, Button, DropZone, IconButton, MediaKindIcon, Select } from '../../components/ui'
 import { DownloaderPanel } from '../downloader/DownloaderModal.jsx'
 import GlobalInboxDeck from '../inbox/GlobalInboxDeck.jsx'
+import SubtitleStudioDeck from '../subtitles/SubtitleStudioDeck.jsx'
 import VoiceStudioDeck from '../voice/VoiceStudioDeck.jsx'
 
 function collectAllFiles(node) {
@@ -59,6 +59,7 @@ export default function ToolDropDeck({
   downloadJobs,
   onRefreshJobs,
   onRefreshProjects,
+  selectedFile,
   onSelectFile,
   onOpenSettings,
   inboxVersion,
@@ -290,6 +291,8 @@ export default function ToolDropDeck({
       <GlobalInboxDeck
         currentProject={currentProject}
         activeFolder={activeFolder}
+        selectedFile={selectedFile}
+        onSelectFile={onSelectFile}
         inboxVersion={inboxVersion}
         onClose={() => onSelectTool('media_bin')}
         onOpenSettings={onOpenSettings}
@@ -400,14 +403,21 @@ export default function ToolDropDeck({
     )
   }
 
-  // 3. Compact Drop Bar for Upcoming Tools (Steps 13 & 14)
+  // 2.5 AI Whisper & WYSIWYG Subtitle Studio (.srt + Transparent ProRes 4444 .mov)
+  if (activeTool === 'subtitles') {
+    return (
+      <SubtitleStudioDeck
+        currentProject={currentProject}
+        droppedFile={droppedFile}
+        onClose={() => onSelectTool('media_bin')}
+        onRefreshProjects={onRefreshProjects}
+        onNotify={onNotify}
+      />
+    )
+  }
+
+  // 3. Compact Drop Bar for Upcoming Tools (Step 14)
   const meta = {
-    subtitles: {
-      title: 'Subtitle Studio (Step 13)',
-      icon: Subtitles,
-      accent: 'text-accent',
-      desc: 'Drop a video/audio clip — Whisper transcription + 16:9 WYSIWYG + Alpha .mov export mounts here.',
-    },
     image_gen: {
       title: 'Image Generator',
       icon: Wand2,

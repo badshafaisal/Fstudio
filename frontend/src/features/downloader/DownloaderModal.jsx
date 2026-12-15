@@ -245,7 +245,7 @@ export function DownloaderPanel({
   // Compact side-by-side layout for top workspace deck
   if (compact) {
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch flex-1 min-h-0">
         <form onSubmit={handleStartDownload} className="lg:col-span-8 space-y-1.5">
           {/* Row 1: Type Switch + URL Input + Add to Queue */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
@@ -416,7 +416,7 @@ export function DownloaderPanel({
         </form>
 
         {/* Right: Side-by-Side Compact Background Queue */}
-        <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-line-subtle pt-2 lg:pt-0 lg:pl-2.5">
+        <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-line-subtle pt-2 lg:pt-0 lg:pl-2.5 min-h-0 flex flex-col">
           <DownloadQueue jobs={jobs} onRefreshJobs={onRefreshJobs} compact />
         </div>
       </div>
