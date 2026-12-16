@@ -7,7 +7,7 @@ import RestartOverlay from './core/RestartOverlay.jsx'
 import { useModuleRegistry } from './core/moduleRuntime.jsx'
 import ModuleSlot from './core/ModuleSlot.jsx'
 import { AppShell, StatusBar, TopHeader } from './components/layout'
-import { Button, Modal, Toast } from './components/ui'
+import { Button, ConfirmDialog, Modal, Toast } from './components/ui'
 import ToolsSidebar from './features/tools/ToolsSidebar.jsx'
 import ProjectHub from './features/projects/ProjectHub.jsx'
 import ProjectWorkspace from './features/projects/ProjectWorkspace.jsx'
@@ -89,6 +89,7 @@ export default function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [managerOpen, setManagerOpen] = useState(false)
+  const [restartConfirm, setRestartConfirm] = useState(null) // null | { reason, activeJobs }
   const [restartState, setRestartState] = useState(null) // null | { phase, message }
   const [openModalModuleId, setOpenModalModuleId] = useState(null)
   const [activeJobsByModule, setActiveJobsByModule] = useState({})
@@ -312,19 +313,10 @@ export default function App() {
     setProjectInUrl('')
   }, [])
 
-  const handleRestartApp = useCallback(
-    async (reason = 'user', { skipConfirm = false } = {}) => {
+  const executeRestart = useCallback(
+    async (reason = 'user') => {
       if (restartState) return
-      if (!skipConfirm && totalActiveJobs > 0) {
-        const ok = window.confirm(
-          `${totalActiveJobs} background job(s) are still running. Restart Fstudio anyway?`
-        )
-        if (!ok) return
-      } else if (!skipConfirm && reason === 'sidebar') {
-        const ok = window.confirm('Restart Fstudio (backend, frontend & terminal launcher)?')
-        if (!ok) return
-      }
-
+      setRestartConfirm(null)
       setManagerOpen(false)
       setUpdateDialog(null)
       setRestartState({ phase: 'restarting', message: 'Requesting full restart...' })
@@ -345,7 +337,19 @@ export default function App() {
         notify(err.message || 'Could not restart Fstudio.', 'error')
       }
     },
-    [restartState, totalActiveJobs, health?.boot_id, notify]
+    [restartState, health?.boot_id, notify]
+  )
+
+  const handleRestartApp = useCallback(
+    (reason = 'user', { skipConfirm = false } = {}) => {
+      if (restartState) return
+      if (!skipConfirm && (totalActiveJobs > 0 || reason === 'sidebar' || reason === 'manager')) {
+        setRestartConfirm({ reason, activeJobs: totalActiveJobs })
+        return
+      }
+      executeRestart(reason)
+    },
+    [restartState, totalActiveJobs, executeRestart]
   )
 
   const handleUpdate = async () => {
@@ -570,6 +574,23 @@ export default function App() {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(restartConfirm)}
+        onClose={() => setRestartConfirm(null)}
+        onConfirm={() => executeRestart(restartConfirm?.reason || 'user')}
+        tone={restartConfirm?.activeJobs > 0 ? 'warning' : 'accent'}
+        icon={restartConfirm?.activeJobs > 0 ? undefined : RotateCw}
+        title={restartConfirm?.activeJobs > 0 ? 'Background Jobs Running' : 'Restart Fstudio?'}
+        message={
+          restartConfirm?.activeJobs > 0
+            ? `${restartConfirm.activeJobs} background job${restartConfirm.activeJobs === 1 ? ' is' : 's are'} still running. Restarting now will interrupt them.`
+            : 'Backend, frontend, and the terminal launcher will restart and reload this page automatically.'
+        }
+        confirmLabel={restartConfirm?.activeJobs > 0 ? 'Restart Anyway' : 'Restart'}
+        cancelLabel="Cancel"
+        confirmIcon={RotateCw}
+      />
 
       <RestartOverlay state={restartState} onDismiss={() => setRestartState(null)} />
       <Toast toasts={toasts} onDismiss={dismissToast} />
