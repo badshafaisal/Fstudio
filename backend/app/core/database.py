@@ -1,8 +1,15 @@
 from contextlib import contextmanager
+from datetime import datetime, timezone
+import json
 import sqlite3
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Any, Callable, Iterator
+import uuid
 from backend.app.core.config import resolve_path_value, settings
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def get_db_path() -> Path:
@@ -133,11 +140,51 @@ def _m004_studio_manager_tables(conn: sqlite3.Connection) -> None:
     )
 
 
+def _m005_module_migrations_and_storage(conn: sqlite3.Connection) -> None:
+    """Future-proof per-module SQLite migrations, JSON settings, and generic document storage."""
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS module_migrations (
+            module_id TEXT NOT NULL,
+            version INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            applied_at TEXT NOT NULL,
+            PRIMARY KEY (module_id, version)
+        );
+
+        CREATE TABLE IF NOT EXISTS module_settings (
+            module_id TEXT NOT NULL,
+            key TEXT NOT NULL,
+            value_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (module_id, key)
+        );
+
+        CREATE TABLE IF NOT EXISTS module_kv_items (
+            id TEXT PRIMARY KEY,
+            module_id TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            payload_json TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_module_kv_lookup
+            ON module_kv_items (module_id, kind, updated_at DESC);
+        """
+    )
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(installed_modules)").fetchall()}
+    if "metadata_json" not in cols:
+        conn.execute("ALTER TABLE installed_modules ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'")
+
+
 MIGRATIONS: list[tuple[int, str, Callable[[sqlite3.Connection], None]]] = [
     (1, "initial_core_tables", _m001_initial_core_tables),
     (2, "ai_chat_tables", _m002_ai_chat_tables),
     (3, "subtitle_presets_v3", _m003_subtitle_presets_v3),
     (4, "studio_manager_tables", _m004_studio_manager_tables),
+    (5, "module_migrations_and_storage", _m005_module_migrations_and_storage),
 ]
 
 
@@ -203,6 +250,151 @@ def set_app_setting(key: str, value: str) -> None:
 def delete_app_setting(key: str) -> None:
     with get_connection() as conn:
         conn.execute("DELETE FROM app_settings WHERE key = ?", (key,))
+
+
+# ── Future-proof Per-Module DB API (used by plugins without touching Core DB) ─
+
+def run_module_migrations(
+    module_id: str,
+    migrations: list[tuple[int, str, Callable[[sqlite3.Connection], None]]],
+) -> list[int]:
+    """Apply pending versioned migrations for an individual module cleanly and idempotently."""
+    if not migrations:
+        return []
+    applied_now: list[int] = []
+    with get_connection() as conn:
+        done = {
+            int(r["version"])
+            for r in conn.execute(
+                "SELECT version FROM module_migrations WHERE module_id = ?", (module_id,)
+            ).fetchall()
+        }
+        for version, name, migrate_fn in sorted(migrations, key=lambda m: int(m[0])):
+            ver = int(version)
+            if ver in done:
+                continue
+            migrate_fn(conn)
+            conn.execute(
+                "INSERT INTO module_migrations (module_id, version, name, applied_at) VALUES (?, ?, ?, ?)",
+                (module_id, ver, str(name), _utc_now_iso()),
+            )
+            applied_now.append(ver)
+    return applied_now
+
+
+def get_module_setting(module_id: str, key: str, default: Any = None) -> Any:
+    if not get_db_path().is_file():
+        return default
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT value_json FROM module_settings WHERE module_id = ? AND key = ?",
+            (module_id, key),
+        ).fetchone()
+        if row is None:
+            return default
+        try:
+            return json.loads(row["value_json"])
+        except Exception:
+            return default
+
+
+def set_module_setting(module_id: str, key: str, value: Any) -> None:
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO module_settings (module_id, key, value_json, updated_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (module_id, key, json.dumps(value), _utc_now_iso()),
+        )
+
+
+def delete_module_settings(module_id: str) -> None:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM module_settings WHERE module_id = ?", (module_id,))
+
+
+def list_module_items(module_id: str, kind: str | None = None) -> list[dict[str, Any]]:
+    with get_connection() as conn:
+        if kind is None:
+            rows = conn.execute(
+                "SELECT * FROM module_kv_items WHERE module_id = ? ORDER BY updated_at DESC",
+                (module_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM module_kv_items WHERE module_id = ? AND kind = ? ORDER BY updated_at DESC",
+                (module_id, kind),
+            ).fetchall()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            try:
+                payload = json.loads(r["payload_json"] or "{}")
+            except Exception:
+                payload = {}
+            out.append(
+                {
+                    "id": str(r["id"]),
+                    "module_id": str(r["module_id"]),
+                    "kind": str(r["kind"]),
+                    "title": str(r["title"]),
+                    "payload": payload,
+                    "created_at": str(r["created_at"]),
+                    "updated_at": str(r["updated_at"]),
+                }
+            )
+        return out
+
+
+def upsert_module_item(
+    module_id: str,
+    kind: str,
+    payload: Any,
+    title: str = "",
+    item_id: str | None = None,
+) -> dict[str, Any]:
+    iid = (item_id or "").strip() or uuid.uuid4().hex[:16]
+    now = _utc_now_iso()
+    with get_connection() as conn:
+        existing = conn.execute(
+            "SELECT created_at FROM module_kv_items WHERE id = ? AND module_id = ?",
+            (iid, module_id),
+        ).fetchone()
+        created_at = str(existing["created_at"]) if existing and existing["created_at"] else now
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO module_kv_items
+            (id, module_id, kind, title, payload_json, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (iid, module_id, kind, title, json.dumps(payload), created_at, now),
+        )
+    return {
+        "id": iid,
+        "module_id": module_id,
+        "kind": kind,
+        "title": title,
+        "payload": payload,
+        "created_at": created_at,
+        "updated_at": now,
+    }
+
+
+def delete_module_item(module_id: str, item_id: str) -> bool:
+    with get_connection() as conn:
+        cur = conn.execute(
+            "DELETE FROM module_kv_items WHERE module_id = ? AND id = ?",
+            (module_id, item_id),
+        )
+        return cur.rowcount > 0
+
+
+def purge_module_db_records(module_id: str) -> None:
+    """Remove all per-module migration, setting, and generic KV records on full data uninstall."""
+    with get_connection() as conn:
+        conn.execute("DELETE FROM module_migrations WHERE module_id = ?", (module_id,))
+        conn.execute("DELETE FROM module_settings WHERE module_id = ?", (module_id,))
+        conn.execute("DELETE FROM module_kv_items WHERE module_id = ?", (module_id,))
 
 
 def get_active_projects_dir() -> Path:

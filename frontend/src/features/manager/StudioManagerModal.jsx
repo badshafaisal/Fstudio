@@ -1,14 +1,16 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Blocks, Box, HardDrive, Loader2, RotateCw, Trash2 } from 'lucide-react'
+import { ArrowUpCircle, Blocks, Box, HardDrive, Loader2, RotateCw, Trash2 } from 'lucide-react'
 import { Alert, Badge, Button, Modal } from '../../components/ui'
 import ModelsTab from './ModelsTab.jsx'
 import ModuleActionDialog from './ModuleActionDialog.jsx'
 import ModulesTab from './ModulesTab.jsx'
 import StorageTab from './StorageTab.jsx'
+import UpdatesTab from './UpdatesTab.jsx'
 import { useStudioManager } from './useStudioManager.js'
 
 const TABS = [
   { id: 'modules', label: 'Install Tools', icon: Blocks },
+  { id: 'updates', label: 'Updates', icon: ArrowUpCircle },
   { id: 'models', label: 'Model Manager', icon: Box },
   { id: 'storage', label: 'Storage & Runtime', icon: HardDrive },
 ]
@@ -43,7 +45,11 @@ export default function StudioManagerModal({ open, onClose, onModulesChanged, on
   }, [])
 
   const legacyCount = mgr.modelsData?.legacy_items?.length || 0
+  const moduleUpdateCount = Number(mgr.modulesData?.update_count || 0)
+  const coreUpdateCount = mgr.coreUpdate?.remote_configured && mgr.coreUpdate?.update_available ? 1 : 0
+  const totalUpdates = moduleUpdateCount + coreUpdateCount
   const restartRequired =
+    Boolean(mgr.coreRestartNeeded) ||
     Boolean(mgr.modulesData?.restart_required) ||
     mgr.jobs.some((j) => j.status === 'completed' && j.restart_required)
 
@@ -81,6 +87,11 @@ export default function StudioManagerModal({ open, onClose, onModulesChanged, on
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{tab.label}</span>
+                  {tab.id === 'updates' && totalUpdates > 0 && (
+                    <Badge tone="accent" size="xxs">
+                      {totalUpdates}
+                    </Badge>
+                  )}
                   {tab.id === 'models' && legacyCount > 0 && (
                     <Badge tone="info" size="xxs">
                       {legacyCount}
@@ -159,6 +170,21 @@ export default function StudioManagerModal({ open, onClose, onModulesChanged, on
               onOpenFolder={mgr.openFolder}
               onCancelJob={mgr.cancelJob}
             />
+          ) : activeTab === 'updates' ? (
+            <UpdatesTab
+              modulesData={mgr.modulesData}
+              coreUpdate={mgr.coreUpdate}
+              coreRestartNeeded={mgr.coreRestartNeeded}
+              jobs={mgr.jobs}
+              busyAction={mgr.busyAction}
+              onCheckAll={mgr.checkAllUpdates}
+              onApplyCoreUpdate={mgr.applyCoreUpdate}
+              onUpdateModule={mgr.installModule}
+              onUpdateAllModules={mgr.updateAllModules}
+              onInstallNew={(module) => setPendingAction({ mode: 'install', module })}
+              onRestart={mgr.restartBackend}
+              onCancelJob={mgr.cancelJob}
+            />
           ) : activeTab === 'models' ? (
             <ModelsTab
               modelsData={mgr.modelsData}
@@ -187,6 +213,7 @@ export default function StudioManagerModal({ open, onClose, onModulesChanged, on
       <ModuleActionDialog
         action={pendingAction}
         diskFreeBytes={mgr.modulesData?.disk_free_bytes || 0}
+        devGitMode={Boolean(mgr.modulesData?.dev_git_mode)}
         installedModelIds={installedModelIds}
         busy={Boolean(mgr.busyAction)}
         onClose={() => setPendingAction(null)}

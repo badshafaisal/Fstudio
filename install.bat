@@ -19,7 +19,7 @@ goto parse_args
 :done_args
 
 :: Ensure all local folders exist after a fresh git clone
-mkdir "%ROOT_DIR%\projects" "%ROOT_DIR%\data" "%ROOT_DIR%\runtime\bin" "%ROOT_DIR%\runtime\python" "%ROOT_DIR%\runtime\ffmpeg" "%ROOT_DIR%\cache\uv" "%ROOT_DIR%\cache\hf" "%ROOT_DIR%\cache\npm" "%ROOT_DIR%\cache\previews" "%ROOT_DIR%\cache\tmp" 2>nul
+mkdir "%ROOT_DIR%\projects" "%ROOT_DIR%\data" "%ROOT_DIR%\models" "%ROOT_DIR%\modules" "%ROOT_DIR%\runtime\bin" "%ROOT_DIR%\runtime\python" "%ROOT_DIR%\runtime\ffmpeg" "%ROOT_DIR%\cache\uv" "%ROOT_DIR%\cache\hf" "%ROOT_DIR%\cache\npm" "%ROOT_DIR%\cache\previews" "%ROOT_DIR%\cache\tmp" 2>nul
 
 :: Create local .env from template if missing
 if not exist "%ROOT_DIR%\.env" copy "%ROOT_DIR%\.env.example" "%ROOT_DIR%\.env" >nul

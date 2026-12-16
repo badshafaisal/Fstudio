@@ -121,6 +121,10 @@ export function ModuleRegistryProvider({ children }) {
 
   useEffect(() => {
     refreshModules()
+    // Silently refresh remote module catalog once on startup so update badges appear right away
+    apiFetch('/api/manager/modules/refresh-catalog', { method: 'POST' })
+      .then(() => refreshModules())
+      .catch(() => {})
   }, [refreshModules])
 
   const value = useMemo(() => {
@@ -157,6 +161,7 @@ export function ModuleRegistryProvider({ children }) {
       globalModalModules,
       textEditorModule,
       getModule,
+      moduleUpdateCount: Number(overview.update_count || 0),
       restartRequired: Boolean(overview.restart_required),
       gpu: overview.gpu || { eligible: false },
       coreVersion: overview.core_version || '0.3.0',

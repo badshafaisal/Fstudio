@@ -11,7 +11,7 @@ if [ "${1:-}" = "--cpu" ]; then MODE="cpu"; fi
 if [ "${1:-}" = "--gpu" ]; then MODE="gpu"; fi
 
 # Ensure all local folders exist after a fresh git clone
-mkdir -p "$ROOT_DIR"/{projects,data,runtime/bin,runtime/python,runtime/ffmpeg,cache/{uv,hf,npm,previews,tmp}}
+mkdir -p "$ROOT_DIR"/{projects,data,models,modules,runtime/bin,runtime/python,runtime/ffmpeg,cache/{uv,hf,npm,previews,tmp}}
 
 # Create local .env from template if missing
 if [ ! -f "$ROOT_DIR/.env" ]; then

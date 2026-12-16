@@ -8,7 +8,7 @@ import types
 from typing import Any
 from fastapi import FastAPI
 from backend.app.core.config import settings
-from backend.app.core.database import get_connection, get_db_path
+from backend.app.core.database import get_connection, get_db_path, run_module_migrations
 
 # Always-present Fstudio Core vertical slices
 CORE_FEATURES: list[str] = [
@@ -159,10 +159,8 @@ def mount_module(app: FastAPI, mod_dir: Path, *, call_startup: bool = False) -> 
                 hooks_name = f"{_NAMESPACE_ROOT}.{mod_id}.{hooks_rel.removesuffix('.py').replace('/', '.')}"
                 hooks_mod = _load_py_module(hooks_name, hooks_path)
                 if call_startup:
-                    on_startup = getattr(hooks_mod, "on_startup", None)
-                    if callable(on_startup):
-                        on_startup()
-                        hooks_ran = True
+                    _invoke_module_startup(mod_id, hooks_mod)
+                    hooks_ran = True
 
         if entry_rel:
             entry_path = (mod_dir / entry_rel).resolve()
@@ -232,18 +230,26 @@ def unmount_module(app: FastAPI, module_id: str) -> bool:
     return True
 
 
+def _invoke_module_startup(mod_id: str, hooks_mod: types.ModuleType | None) -> None:
+    if hooks_mod is None:
+        return
+    migrations = getattr(hooks_mod, "MIGRATIONS", None)
+    if isinstance(migrations, (list, tuple)) and migrations:
+        run_module_migrations(mod_id, list(migrations))
+    on_startup = getattr(hooks_mod, "on_startup", None)
+    if callable(on_startup):
+        on_startup()
+
+
 def run_module_startup_hooks() -> None:
-    """Run on_startup() hooks for mounted modules once DB & directories are initialized."""
+    """Run pending module migrations & on_startup() hooks once DB & directories are initialized."""
     for mod_id, record in list(MOUNTED_MODULES.items()):
         if record.get("hooks_ran"):
             continue
-        hooks_mod = record.get("hooks_module")
-        on_startup = getattr(hooks_mod, "on_startup", None) if hooks_mod is not None else None
-        if callable(on_startup):
-            try:
-                on_startup()
-            except Exception as exc:
-                FAILED_MODULES[mod_id] = f"Startup hook failed: {exc}"
+        try:
+            _invoke_module_startup(mod_id, record.get("hooks_module"))
+        except Exception as exc:
+            FAILED_MODULES[mod_id] = f"Startup hook failed: {exc}"
         record["hooks_ran"] = True
 
 

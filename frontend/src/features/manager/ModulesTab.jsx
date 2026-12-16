@@ -235,7 +235,8 @@ export default function ModulesTab({
                             size="xs"
                             variant="info"
                             icon={ArrowUpCircle}
-                            disabled={Boolean(activeJob)}
+                            disabled={Boolean(activeJob) || mod.core_incompatible}
+                            title={mod.core_incompatible ? mod.incompatible_reason : `Update to v${mod.catalog_version}`}
                             onClick={() => onRequestInstall(mod)}
                           >
                             Update
@@ -266,10 +267,11 @@ export default function ModulesTab({
                         size="xs"
                         variant="primary"
                         icon={Download}
-                        disabled={Boolean(activeJob) || mod.gpu_blocked}
+                        disabled={Boolean(activeJob) || mod.gpu_blocked || mod.core_incompatible}
+                        title={mod.core_incompatible ? mod.incompatible_reason : undefined}
                         onClick={() => onRequestInstall(mod)}
                       >
-                        {mod.gpu_blocked ? 'GPU Only' : 'Install'}
+                        {mod.gpu_blocked ? 'GPU Only' : mod.core_incompatible ? 'Update Core' : 'Install'}
                       </Button>
                     )}
                   </div>

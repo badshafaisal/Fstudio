@@ -14,6 +14,8 @@ export function useStudioManager({ open, onModulesChanged, onNotify }) {
   const [modulesData, setModulesData] = useState(null)
   const [modelsData, setModelsData] = useState(null)
   const [storageData, setStorageData] = useState(null)
+  const [coreUpdate, setCoreUpdate] = useState(null)
+  const [coreRestartNeeded, setCoreRestartNeeded] = useState(false)
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(false)
   const [busyAction, setBusyAction] = useState('')
@@ -37,6 +39,16 @@ export function useStudioManager({ open, onModulesChanged, onNotify }) {
     const data = await apiFetch('/api/manager/storage')
     setStorageData(data)
     return data
+  }, [])
+
+  const loadCoreUpdate = useCallback(async () => {
+    try {
+      const data = await apiFetch('/api/system/update-status')
+      setCoreUpdate(data)
+      return data
+    } catch {
+      return null
+    }
   }, [])
 
   const loadJobs = useCallback(async () => {
@@ -81,6 +93,7 @@ export function useStudioManager({ open, onModulesChanged, onNotify }) {
         loadModels(),
         loadStorage(),
         apiFetch('/api/manager/jobs'),
+        loadCoreUpdate(),
       ])
       const list = jobRes.jobs || []
       for (const j of list) {
@@ -92,7 +105,7 @@ export function useStudioManager({ open, onModulesChanged, onNotify }) {
     } finally {
       setLoading(false)
     }
-  }, [loadModules, loadModels, loadStorage])
+  }, [loadModules, loadModels, loadStorage, loadCoreUpdate])
 
   useEffect(() => {
     if (!open) return
@@ -213,6 +226,54 @@ export function useStudioManager({ open, onModulesChanged, onNotify }) {
         'Module catalog refreshed'
       ),
     [runAction, loadModules]
+  )
+
+  const checkAllUpdates = useCallback(
+    () =>
+      runAction(
+        'check_updates',
+        async () => {
+          await Promise.all([
+            loadCoreUpdate(),
+            apiFetch('/api/manager/modules/refresh-catalog', { method: 'POST' }).catch(() => null),
+          ])
+          await loadModules()
+          onModulesChanged?.()
+        },
+        'Checked for Core & tool updates'
+      ),
+    [runAction, loadCoreUpdate, loadModules, onModulesChanged]
+  )
+
+  const applyCoreUpdate = useCallback(
+    () =>
+      runAction('core_update', async () => {
+        const res = await apiFetch('/api/system/update', { method: 'POST' })
+        if (res.restart_required) setCoreRestartNeeded(true)
+        await Promise.all([loadCoreUpdate(), loadModules()])
+        onModulesChanged?.()
+        onNotify?.(res.message || (res.updated ? 'Core updated!' : 'Already up to date.'), 'success')
+        return res
+      }),
+    [runAction, loadCoreUpdate, loadModules, onModulesChanged, onNotify]
+  )
+
+  const updateAllModules = useCallback(
+    (force = false) =>
+      runAction('update_all', async () => {
+        const res = await apiFetch('/api/manager/modules/update-all', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ force }),
+        })
+        await loadJobs()
+        const q = res.queued?.length || 0
+        const s = res.skipped?.length || 0
+        if (q > 0) onNotify?.(`Queued ${q} tool update${q === 1 ? '' : 's'}${s ? ` (${s} skipped)` : ''}`, 'info')
+        else if (s > 0) onNotify?.(res.skipped[0]?.reason || 'No compatible updates queued', 'warning')
+        return res
+      }),
+    [runAction, loadJobs, onNotify]
   )
 
   const installModel = useCallback(
@@ -346,6 +407,8 @@ export function useStudioManager({ open, onModulesChanged, onNotify }) {
     modulesData,
     modelsData,
     storageData,
+    coreUpdate,
+    coreRestartNeeded,
     jobs,
     activeJobs,
     loading,
@@ -359,6 +422,9 @@ export function useStudioManager({ open, onModulesChanged, onNotify }) {
     uninstallModule,
     toggleModule,
     refreshCatalog,
+    checkAllUpdates,
+    applyCoreUpdate,
+    updateAllModules,
     installModel,
     importExternalModel,
     deleteModel,

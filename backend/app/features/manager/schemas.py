@@ -13,6 +13,11 @@ class InstallModuleRequest(BaseModel):
     local_path: str = ""
     hf_token: str = ""
     proxy: str = ""
+    force: bool = False
+
+
+class UpdateAllModulesRequest(BaseModel):
+    force: bool = False
 
 
 class UninstallModuleRequest(BaseModel):
@@ -70,6 +75,7 @@ class ModuleManifest(ExtensibleSchema):
     category: str = "Utilities"
     tagline: str = ""
     description: str = ""
+    changelog: str = ""
     icon: str = "Puzzle"
     accent: str = "text-accent"
     order: int = 100

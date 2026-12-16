@@ -5,8 +5,8 @@ import subprocess
 import sys
 from fastapi import HTTPException
 from backend.app.core.config import ROOT_DIR, settings
-from backend.app.core.database import get_db_path, get_schema_version
-from backend.app.shared.gpu_detect import active_compute_device, get_cuda_device_count, has_nvidia_gpu
+from backend.app.core.database import get_db_path, get_schema_version, init_db
+from backend.app.shared.gpu_detect import active_compute_device, probe_nvidia_gpu
 
 
 def _run_git(args: list[str], timeout: int = 20) -> subprocess.CompletedProcess[str]:
@@ -48,11 +48,14 @@ def _build_portable_tool_env() -> dict[str, str]:
 
 
 def get_health_info(loaded_features: list[str]) -> dict:
+    gpu = probe_nvidia_gpu()
     return {
         "status": "ok",
+        "core_version": settings.core_version,
         "compute_device": active_compute_device(),
         "configured_compute_device": settings.compute_device,
-        "cuda_devices": get_cuda_device_count(),
+        "cuda_devices": int(gpu.get("cuda_devices", 0)),
+        "gpu_name": str(gpu.get("gpu_name", "")),
         "root_dir": str(ROOT_DIR),
         "database_ready": get_db_path().is_file(),
         "schema_version": get_schema_version(),
@@ -145,6 +148,7 @@ def get_update_status() -> dict:
             upstream = candidate
 
     behind_count = 0
+    pending_commits: list[dict[str, str]] = []
     if upstream:
         count_res = _run_git(["rev-list", "--count", f"HEAD..{upstream}"], timeout=10)
         if count_res.returncode == 0:
@@ -152,13 +156,22 @@ def get_update_status() -> dict:
                 behind_count = int(count_res.stdout.strip())
             except ValueError:
                 behind_count = 0
+        if behind_count > 0:
+            log_res = _run_git(["log", "--max-count=15", "--format=%h\t%s", f"HEAD..{upstream}"], timeout=10)
+            if log_res.returncode == 0:
+                for line in log_res.stdout.splitlines():
+                    if "\t" in line:
+                        chash, subj = line.split("\t", 1)
+                        pending_commits.append({"hash": chash.strip(), "subject": subj.strip()})
 
     return {
         "git_available": True,
+        "core_version": settings.core_version,
         "branch": branch,
         "current_commit": current_commit,
         "remote_configured": True,
         "behind_count": behind_count,
+        "pending_commits": pending_commits,
         "dirty": dirty,
         "update_available": behind_count > 0,
         "fetch_error": fetch_error,
@@ -181,6 +194,13 @@ def apply_git_update() -> dict:
     remote_res = _run_git(["remote", "get-url", "origin"], timeout=10)
     if remote_res.returncode != 0 or not remote_res.stdout.strip():
         raise HTTPException(status_code=400, detail="No Git remote 'origin' is configured.")
+
+    dirty_res = _run_git(["status", "--porcelain", "--untracked-files=no"], timeout=10)
+    if dirty_res.returncode == 0 and dirty_res.stdout.strip():
+        raise HTTPException(
+            status_code=409,
+            detail="Local Core files have uncommitted edits. Commit, stash, or revert them before updating to avoid conflicts.",
+        )
 
     try:
         pull_res = _run_git(["pull", "--ff-only"], timeout=60)
@@ -228,7 +248,7 @@ def apply_git_update() -> dict:
             raise HTTPException(status_code=500, detail=f"Failed to sync backend/requirements.txt: {(res.stderr or res.stdout).strip()}")
         synced.append("backend/requirements.txt")
 
-    if "backend/requirements-gpu.txt" in changed_set and has_nvidia_gpu():
+    if "backend/requirements-gpu.txt" in changed_set and active_compute_device() == "cuda":
         if not uv_bin.is_file():
             raise HTTPException(status_code=500, detail="Portable uv binary not found in runtime/bin.")
         res = subprocess.run(
@@ -259,12 +279,21 @@ def apply_git_update() -> dict:
             raise HTTPException(status_code=500, detail=f"Failed to sync frontend packages: {(res.stderr or res.stdout).strip()}")
         synced.append("frontend/package.json")
 
+    backend_changed = any(f.startswith(("backend/", "scripts/")) for f in changed_files)
+    if backend_changed:
+        try:
+            init_db()
+        except Exception:
+            pass
+
     sync_note = f" (synced: {', '.join(synced)})" if synced else ""
     return {
         "status": "ok",
         "updated": True,
         "old_commit": old_head[:7],
         "new_commit": new_head[:7],
+        "changed_count": len(changed_files),
         "synced": synced,
+        "restart_required": backend_changed,
         "message": f"Updated {old_head[:7]} -> {new_head[:7]}{sync_note}",
     }

@@ -17,6 +17,7 @@ from .module_installer import (
     request_clean_restart,
     start_install_module,
     start_uninstall_module,
+    start_update_all_modules,
     toggle_module,
 )
 from .schemas import (
@@ -29,6 +30,7 @@ from .schemas import (
     SetModelsDirRequest,
     ToggleModuleRequest,
     UninstallModuleRequest,
+    UpdateAllModulesRequest,
 )
 from .storage_service import clear_caches, get_storage_summary
 
@@ -56,6 +58,11 @@ async def manager_install_module_upload(request: Request, file: UploadFile = Fil
 @router.post("/modules/uninstall")
 def manager_uninstall_module(payload: UninstallModuleRequest, request: Request) -> dict:
     return start_uninstall_module(request.app, payload)
+
+
+@router.post("/modules/update-all")
+def manager_update_all_modules(payload: UpdateAllModulesRequest, request: Request) -> dict:
+    return start_update_all_modules(request.app, force=payload.force)
 
 
 @router.post("/modules/toggle")

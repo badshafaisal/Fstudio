@@ -5,7 +5,7 @@ import shutil
 from typing import Any
 import urllib.request
 from backend.app.core.config import ROOT_DIR, settings
-from backend.app.core.database import get_app_setting, get_connection
+from backend.app.core.database import get_app_setting, get_connection, set_app_setting
 from backend.app.registry import (
     FAILED_MODULES,
     MOUNTED_MODULES,
@@ -28,7 +28,7 @@ def _cached_catalog_path() -> Path:
     return settings.resolved_cache_dir / "modules_catalog.json"
 
 
-def _parse_version(raw: str) -> tuple[int, ...]:
+def parse_version(raw: str) -> tuple[int, ...]:
     parts: list[int] = []
     for tok in str(raw or "0").strip().lstrip("v").split("."):
         digits = "".join(ch for ch in tok if ch.isdigit())
@@ -37,17 +37,24 @@ def _parse_version(raw: str) -> tuple[int, ...]:
 
 
 def load_catalog_entries() -> list[dict[str, Any]]:
-    """Load merged catalog from bundled catalog/modules_catalog.json and optional cached remote catalog."""
+    """Load merged catalog (bundled + cached remote); stale cache never downgrades a newer bundled entry."""
     merged: dict[str, dict[str, Any]] = {}
     local_file = settings.resolved_catalog_dir / "modules_catalog.json"
-    for path in (local_file, _cached_catalog_path()):
+    cache_file = _cached_catalog_path()
+    for is_cache, path in ((False, local_file), (True, cache_file)):
         if not path.is_file():
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             for item in data.get("modules") or []:
-                if isinstance(item, dict) and item.get("id"):
-                    merged[str(item["id"])] = item
+                if not isinstance(item, dict) or not item.get("id"):
+                    continue
+                mid = str(item["id"])
+                prev = merged.get(mid)
+                if is_cache and prev is not None:
+                    if parse_version(str(item.get("version", "0"))) < parse_version(str(prev.get("version", "0"))):
+                        continue
+                merged[mid] = item
         except Exception:
             continue
     return list(merged.values())
@@ -74,7 +81,12 @@ def refresh_remote_catalog() -> dict[str, Any]:
     cache_path = _cached_catalog_path()
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    return {"refreshed": True, "url": url, "count": len(data["modules"])}
+    synced_at = _now_iso()
+    try:
+        set_app_setting("last_catalog_sync", synced_at)
+    except Exception:
+        pass
+    return {"refreshed": True, "url": url, "count": len(data["modules"]), "synced_at": synced_at}
 
 
 def get_installed_db_map() -> dict[str, dict[str, Any]]:
@@ -180,7 +192,14 @@ def list_modules_overview() -> dict[str, Any]:
         installed_version = str(disk_manifest.get("version", "1.0.0")) if disk_manifest else ""
         catalog_version = str(cat.get("version", installed_version or "1.0.0"))
         update_available = bool(
-            installed and cat and _parse_version(catalog_version) > _parse_version(installed_version)
+            installed and cat and parse_version(catalog_version) > parse_version(installed_version)
+        )
+        req_core = str((cat if (not installed or update_available) else base).get("min_core_version") or "0.0.0")
+        core_incompatible = parse_version(req_core) > parse_version(settings.core_version)
+        incompatible_reason = (
+            f"Requires Fstudio Core v{req_core}+ (installed v{settings.core_version}). Update Core first."
+            if core_incompatible
+            else ""
         )
 
         # Auto-record manually dropped modules so uninstall/toggle works seamlessly
@@ -225,6 +244,9 @@ def list_modules_overview() -> dict[str, Any]:
                 "installed_version": installed_version,
                 "catalog_version": catalog_version,
                 "update_available": update_available,
+                "update_changelog": str(cat.get("changelog") or ""),
+                "core_incompatible": core_incompatible,
+                "incompatible_reason": incompatible_reason,
                 "in_catalog": bool(cat),
                 "source": db_row["source"] if db_row else ("catalog" if cat else "local"),
                 "disk_bytes": path_size_bytes(mod_dir) if mod_dir else 0,
@@ -234,9 +256,14 @@ def list_modules_overview() -> dict[str, Any]:
         )
 
     items.sort(key=lambda m: (int(m.get("order", 100)), str(m.get("name", m["id"])).lower()))
+    update_count = sum(1 for m in items if m.get("update_available"))
+    dev_git_mode = (settings.resolved_modules_dir / ".git").exists()
     return {
         "core_version": settings.core_version,
         "modules_dir": str(settings.resolved_modules_dir),
+        "dev_git_mode": dev_git_mode,
+        "update_count": update_count,
+        "last_catalog_sync": get_app_setting("last_catalog_sync", ""),
         "disk_free_bytes": int(disk.free),
         "disk_total_bytes": int(disk.total),
         "gpu": gpu_info,

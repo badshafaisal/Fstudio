@@ -7,6 +7,7 @@ import { Alert, Badge, Button, Checkbox, Modal } from '../../components/ui'
 export default function ModuleActionDialog({
   action, // null | { mode: 'install' | 'uninstall', module }
   diskFreeBytes = 0,
+  devGitMode = false,
   installedModelIds,
   busy = false,
   onClose,
@@ -15,14 +16,17 @@ export default function ModuleActionDialog({
 }) {
   const mod = action?.module || null
   const mode = action?.mode || 'install'
+  const isUpdate = mode === 'install' && Boolean(mod?.installed)
 
   const [selectedModels, setSelectedModels] = useState([])
+  const [forceDev, setForceDev] = useState(false)
   const [removeDeps, setRemoveDeps] = useState(true)
   const [removeModels, setRemoveModels] = useState(false)
   const [removeData, setRemoveData] = useState(false)
 
   useEffect(() => {
     if (!mod) return
+    setForceDev(false)
     if (mode === 'install') {
       const defaults = (mod.models || [])
         .filter((m) => m.default_selected && !installedModelIds?.has(m.id))
@@ -45,7 +49,8 @@ export default function ModuleActionDialog({
       .reduce((sum, m) => sum + Number(m.size_mb || 0), 0)
   }, [mod, selectedModels])
 
-  const totalNeedMb = codeMb + (mod?.dependencies?.managed_by_module ? 0 : depsMb) + selectedModelsMb
+  const totalNeedMb =
+    codeMb + (isUpdate || mod?.dependencies?.managed_by_module ? 0 : depsMb) + selectedModelsMb
   const freeMb = diskFreeBytes / (1024 * 1024)
   const notEnoughDisk = mode === 'install' && diskFreeBytes > 0 && freeMb < totalNeedMb + 100
 
@@ -62,7 +67,7 @@ export default function ModuleActionDialog({
     <Modal
       open={Boolean(action)}
       onClose={onClose}
-      title={mode === 'install' ? `Install ${mod.name}` : `Uninstall ${mod.name}`}
+      title={isUpdate ? `Update ${mod.name}` : mode === 'install' ? `Install ${mod.name}` : `Uninstall ${mod.name}`}
       subtitle={`v${mod.catalog_version || mod.version || '1.0.0'}`}
       icon={Icon}
       iconClassName={mod.accent || 'text-accent'}
@@ -147,6 +152,31 @@ export default function ModuleActionDialog({
               </span>
             </div>
 
+            {mod.core_incompatible && (
+              <Alert tone="warning" compact>
+                <span className="inline-flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  {mod.incompatible_reason}
+                </span>
+              </Alert>
+            )}
+
+            {isUpdate && mod.update_changelog && (
+              <Alert tone="info" compact>
+                What&rsquo;s new: {mod.update_changelog}
+              </Alert>
+            )}
+
+            {isUpdate && devGitMode && (
+              <Alert tone="warning" compact>
+                <Checkbox
+                  checked={forceDev}
+                  onChange={(e) => setForceDev(e.target.checked)}
+                  label="modules/ is a Git dev repo — overwrite local folder anyway"
+                />
+              </Alert>
+            )}
+
             {notEnoughDisk && (
               <Alert tone="error" compact>
                 Not enough free disk space on the Fstudio drive.
@@ -219,10 +249,18 @@ export default function ModuleActionDialog({
             size="sm"
             icon={Download}
             loading={busy}
-            disabled={busy || mod.gpu_blocked || notEnoughDisk}
-            onClick={() => onConfirmInstall({ module_id: mod.id, install_models: selectedModels })}
+            disabled={
+              busy ||
+              mod.gpu_blocked ||
+              mod.core_incompatible ||
+              notEnoughDisk ||
+              (isUpdate && devGitMode && !forceDev)
+            }
+            onClick={() =>
+              onConfirmInstall({ module_id: mod.id, install_models: selectedModels, force: forceDev })
+            }
           >
-            Install Now
+            {isUpdate ? 'Update Now' : 'Install Now'}
           </Button>
         ) : (
           <Button

@@ -28,7 +28,7 @@ export default function ToolsSidebar({
   onOpenManager,
   restartRequired = false,
 }) {
-  const { sidebarModules, loading: modulesLoading } = useModuleRegistry()
+  const { sidebarModules, moduleUpdateCount, loading: modulesLoading } = useModuleRegistry()
 
   const hasUpdate = Boolean(updateInfo?.remote_configured && updateInfo?.behind_count > 0)
   const updateStatusLabel = !updateInfo
@@ -208,6 +208,13 @@ export default function ToolsSidebar({
           </span>
           {restartRequired ? (
             <span className="w-2 h-2 rounded-full bg-warning shrink-0" title="Restart recommended" />
+          ) : moduleUpdateCount > 0 ? (
+            <span
+              className="px-1.5 py-0.5 rounded-[var(--radius-xs)] text-[10px] font-mono studio-badge-accent shrink-0"
+              title={`${moduleUpdateCount} tool update${moduleUpdateCount === 1 ? '' : 's'} available`}
+            >
+              ↑{moduleUpdateCount}
+            </span>
           ) : (
             <span className="text-[10px] font-mono text-ink-muted shrink-0">
               {sidebarModules.length}
