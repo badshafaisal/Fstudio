@@ -70,16 +70,18 @@ def _resolve_hf_token(override: str = "") -> str:
 
 
 def _assert_no_active_job_for_category(category: str) -> None:
-    ns_map = {"whisper": "subtitles", "voice": "voice"}
-    ns = ns_map.get(category)
-    if not ns:
-        return
-    for j in job_queue.list(namespace=ns):
-        if j.get("status") in _ACTIVE_STATUSES:
-            raise HTTPException(
-                status_code=409,
-                detail=f"Cannot modify or delete {category} model while a '{ns}' job is actively running.",
-            )
+    ns_map: dict[str, tuple[str, ...]] = {
+        "whisper": ("subtitles",),
+        "voice": ("voice", "voice_lite"),
+    }
+    namespaces = ns_map.get(category) or ()
+    for ns in namespaces:
+        for j in job_queue.list(namespace=ns):
+            if j.get("status") in _ACTIVE_STATUSES:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Cannot modify or delete {category} model while a '{ns}' job is actively running.",
+                )
 
 
 def _run_hf_snapshot_subprocess(
@@ -173,6 +175,84 @@ def _safe_extract_zip(zip_path: Path, dest_dir: Path) -> None:
         zf.extractall(dest_resolved)
 
 
+def _stream_url_to_file(
+    job_id: str,
+    url: str,
+    out_path: Path,
+    proxy: str,
+    pct_start: float = 5.0,
+    pct_end: float = 93.0,
+    label: str = "",
+) -> None:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in {"http", "https"}:
+        raise RuntimeError("Only http:// and https:// model URLs are supported.")
+
+    handlers: list[Any] = []
+    if proxy:
+        handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
+    opener = urllib.request.build_opener(*handlers)
+    req = urllib.request.Request(url, headers={"User-Agent": f"Fstudio/{settings.core_version}"})
+    display = label or out_path.name
+    job_queue.update(job_id, percent=round(pct_start, 1), detail=f"Downloading {display}...")
+    with opener.open(req, timeout=120) as resp, out_path.open("wb") as out_f:
+        total = int(resp.headers.get("Content-Length") or 0)
+        done = 0
+        span = max(0.5, pct_end - pct_start)
+        while True:
+            if job_queue.is_cancelled(job_id):
+                raise RuntimeError("Download cancelled by user.")
+            chunk = resp.read(1024 * 512)
+            if not chunk:
+                break
+            out_f.write(chunk)
+            done += len(chunk)
+            if total > 0:
+                pct = round(pct_start + (done / total) * span, 1)
+                job_queue.update(
+                    job_id,
+                    percent=pct,
+                    detail=f"Downloading {display} ({done // (1024 * 1024)} / {total // (1024 * 1024)} MB)",
+                )
+
+
+def _download_direct_files(
+    job_id: str,
+    files: list[dict[str, Any]],
+    dest_dir: Path,
+    required_files: list[str] | None,
+    proxy: str,
+) -> None:
+    if not files:
+        raise RuntimeError("Model catalog entry has no downloadable files configured.")
+    tmp_dir = dest_dir.parent / f".{dest_dir.name}.tmp"
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        count = len(files)
+        for idx, spec in enumerate(files):
+            url = str(spec.get("url") or "").strip()
+            raw_name = str(spec.get("filename") or "").strip()
+            fname = Path(raw_name).name if raw_name else Path(urllib.parse.unquote(urllib.parse.urlparse(url).path)).name
+            if not url or not fname or fname in {".", ".."} or "/" in raw_name or "\\" in raw_name:
+                raise RuntimeError(f"Invalid direct_files entry: {spec}")
+            p0 = 5.0 + (idx / count) * 89.0
+            p1 = 5.0 + ((idx + 1) / count) * 89.0
+            _stream_url_to_file(job_id, url, tmp_dir / fname, proxy, p0, p1, f"{fname} ({idx + 1}/{count})")
+
+        if required_files:
+            missing = [rf for rf in required_files if not ((tmp_dir / rf).is_file() and (tmp_dir / rf).stat().st_size > 0)]
+            if missing:
+                raise RuntimeError(f"Downloaded model is missing required file(s): {', '.join(missing)}")
+
+        if dest_dir.exists():
+            shutil.rmtree(dest_dir, ignore_errors=True)
+        tmp_dir.rename(dest_dir)
+    except Exception:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        raise
+
+
 def _download_direct_url(job_id: str, url: str, dest_dir: Path, proxy: str) -> None:
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme not in {"http", "https"}:
@@ -184,32 +264,8 @@ def _download_direct_url(job_id: str, url: str, dest_dir: Path, proxy: str) -> N
     tmp_dir.mkdir(parents=True, exist_ok=True)
     tmp_file = tmp_dir / filename
 
-    handlers: list[Any] = []
-    if proxy:
-        handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
-    opener = urllib.request.build_opener(*handlers)
-    req = urllib.request.Request(url, headers={"User-Agent": "Fstudio/0.3"})
-
     try:
-        job_queue.update(job_id, percent=5.0, detail=f"Downloading {filename}...")
-        with opener.open(req, timeout=60) as resp, tmp_file.open("wb") as out_f:
-            total = int(resp.headers.get("Content-Length") or 0)
-            done = 0
-            while True:
-                if job_queue.is_cancelled(job_id):
-                    raise RuntimeError("Download cancelled by user.")
-                chunk = resp.read(1024 * 512)
-                if not chunk:
-                    break
-                out_f.write(chunk)
-                done += len(chunk)
-                if total > 0:
-                    pct = round(5.0 + (done / total) * 88.0, 1)
-                    job_queue.update(
-                        job_id,
-                        percent=pct,
-                        detail=f"Downloading {filename} ({done // (1024 * 1024)} / {total // (1024 * 1024)} MB)",
-                    )
+        _stream_url_to_file(job_id, url, tmp_file, proxy, 5.0, 93.0, filename)
 
         if tmp_file.suffix.lower() == ".zip":
             job_queue.update(job_id, percent=94.0, detail="Extracting zip archive...")
@@ -258,14 +314,24 @@ def start_install_catalog_model(model_id: str, hf_token: str = "", proxy: str = 
     def _run() -> None:
         try:
             job_queue.update(job["job_id"], status="downloading", percent=4.0, detail=f"Preparing models/{cat}/{folder_name}/...")
-            _run_hf_snapshot_subprocess(
-                job["job_id"],
-                repo_id=str(entry["repo_id"]),
-                dest_dir=dest_dir,
-                allow_patterns=entry.get("allow_patterns"),
-                hf_token=_resolve_hf_token(hf_token),
-                proxy=_resolve_proxy(proxy),
-            )
+            direct_files = entry.get("direct_files")
+            if isinstance(direct_files, list) and direct_files:
+                _download_direct_files(
+                    job["job_id"],
+                    files=direct_files,
+                    dest_dir=dest_dir,
+                    required_files=entry.get("required_files"),
+                    proxy=_resolve_proxy(proxy),
+                )
+            else:
+                _run_hf_snapshot_subprocess(
+                    job["job_id"],
+                    repo_id=str(entry.get("repo_id") or ""),
+                    dest_dir=dest_dir,
+                    allow_patterns=entry.get("allow_patterns"),
+                    hf_token=_resolve_hf_token(hf_token),
+                    proxy=_resolve_proxy(proxy),
+                )
             job_queue.update(job["job_id"], status="completed", percent=100.0, detail=f"Installed in models/{cat}/{folder_name}/")
         except Exception as exc:
             if job_queue.is_cancelled(job["job_id"]):

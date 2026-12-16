@@ -196,6 +196,12 @@ export default function ModulesTab({
                     {mod.tagline || mod.description}
                   </p>
 
+                  {mod.gpu_blocked && !mod.installed && (
+                    <p className="text-[10px] text-warning leading-snug">
+                      {mod.gpu_block_reason || 'Requires an NVIDIA GPU — install Voice Studio Lite (CPU) instead.'}
+                    </p>
+                  )}
+
                   {mod.error && (
                     <Alert tone="error" compact>
                       <span className="inline-flex items-center gap-1 text-[10px] break-all">
@@ -268,7 +274,13 @@ export default function ModulesTab({
                         variant="primary"
                         icon={Download}
                         disabled={Boolean(activeJob) || mod.gpu_blocked || mod.core_incompatible}
-                        title={mod.core_incompatible ? mod.incompatible_reason : undefined}
+                        title={
+                          mod.core_incompatible
+                            ? mod.incompatible_reason
+                            : mod.gpu_blocked
+                            ? mod.gpu_block_reason || 'Requires an NVIDIA GPU'
+                            : undefined
+                        }
                         onClick={() => onRequestInstall(mod)}
                       >
                         {mod.gpu_blocked ? 'GPU Only' : mod.core_incompatible ? 'Update Core' : 'Install'}

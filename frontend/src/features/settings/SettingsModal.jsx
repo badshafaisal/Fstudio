@@ -14,6 +14,7 @@ import { API_URL } from '../../api/client.js'
 import { useModuleRegistry } from '../../core/moduleRuntime.jsx'
 import ModuleSlot from '../../core/ModuleSlot.jsx'
 import { Alert, Button, Checkbox, IconButton, Input, Modal, ThemeSwitcher } from '../../components/ui'
+import ComputeSettingsCard from './ComputeSettingsCard.jsx'
 
 export default function SettingsModal({ open, onClose, onSaved, theme, onChangeTheme }) {
   const { settingsModules } = useModuleRegistry()
@@ -22,6 +23,9 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
   const [prefs, setPrefs] = useState(null)
   const [projectsInput, setProjectsInput] = useState('')
   const [createIfMissing, setCreateIfMissing] = useState(true)
+  const [computeDevice, setComputeDevice] = useState('auto')
+  const [cpuThreads, setCpuThreads] = useState(0)
+  const [lowPriorityCpu, setLowPriorityCpu] = useState(true)
   const [error, setError] = useState('')
 
   // Reusable OS folder browser shared with dynamic module settings sections
@@ -45,6 +49,9 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
       if (!res.ok) throw new Error(data.detail || 'Failed to load preferences')
       setPrefs(data)
       setProjectsInput(data.configured_projects_dir || data.projects_dir || '')
+      setComputeDevice(data.preferred_compute_device || 'auto')
+      setCpuThreads(Number(data.cpu_threads || 0))
+      setLowPriorityCpu(data.low_priority_cpu !== false)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -130,6 +137,9 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
         body: JSON.stringify({
           projects_dir: projectsInput.trim(),
           create_if_missing: createIfMissing,
+          preferred_compute_device: computeDevice,
+          cpu_threads: Number(cpuThreads) || 0,
+          low_priority_cpu: Boolean(lowPriorityCpu),
         }),
       })
       const data = await res.json().catch(() => ({}))
@@ -233,6 +243,17 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
                 label="Create folder automatically if it does not exist"
                 checked={createIfMissing}
                 onChange={(e) => setCreateIfMissing(e.target.checked)}
+              />
+
+              {/* Global Compute & CPU Performance */}
+              <ComputeSettingsCard
+                hardware={prefs?.hardware}
+                computeDevice={computeDevice}
+                onChangeComputeDevice={setComputeDevice}
+                cpuThreads={cpuThreads}
+                onChangeCpuThreads={setCpuThreads}
+                lowPriorityCpu={lowPriorityCpu}
+                onChangeLowPriorityCpu={setLowPriorityCpu}
               />
 
               {/* Dynamic Module Settings Sections (only rendered when that module is installed) */}

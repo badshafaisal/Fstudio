@@ -177,3 +177,19 @@ def resolve_chatterbox_local_dir() -> Path | None:
             if is_valid_chatterbox_dir(snap):
                 return snap
     return None
+
+
+def resolve_voice_model_dir(folder_name: str, required_files: tuple[str, ...] | list[str]) -> Path | None:
+    """Resolve a portable voice model folder inside models/voice/<folder_name>/ containing required_files."""
+    voice_dir = get_category_dir("voice")
+    clean = (folder_name or "").strip()
+    if clean and "/" not in clean and "\\" not in clean and ".." not in clean:
+        preferred = voice_dir / clean
+        if preferred.is_dir() and all((preferred / f).is_file() for f in required_files):
+            return preferred
+    if voice_dir.is_dir():
+        for entry in sorted(voice_dir.iterdir(), key=lambda p: p.name.lower()):
+            if entry.is_dir() and not entry.name.startswith("."):
+                if all((entry / f).is_file() for f in required_files):
+                    return entry
+    return None

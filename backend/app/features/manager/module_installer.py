@@ -14,7 +14,7 @@ from backend.app.core.database import get_connection, purge_module_db_records
 from backend.app.core.job_queue import job_queue
 from backend.app.core.lifecycle import schedule_full_restart
 from backend.app.registry import FAILED_MODULES, mount_module, unmount_module
-from backend.app.shared.gpu_detect import probe_nvidia_gpu
+from backend.app.shared.gpu_detect import has_physical_nvidia_gpu, probe_nvidia_gpu
 from .model_downloader import (
     MANAGER_JOB_NAMESPACE,
     _ACTIVE_STATUSES,
@@ -108,8 +108,18 @@ def start_install_module(
         )
 
     if cat_entry:
-        if cat_entry.get("requires_gpu") and not probe_nvidia_gpu().get("eligible"):
-            raise HTTPException(status_code=400, detail=f"{cat_entry.get('name', req_id)} requires an NVIDIA CUDA GPU.")
+        if cat_entry.get("requires_gpu"):
+            ginfo = probe_nvidia_gpu()
+            if not ginfo.get("eligible"):
+                hint = (
+                    "Restart with run_gpu to install, or use Voice Studio Lite (CPU)."
+                    if ginfo.get("reason") == "cpu_mode" and has_physical_nvidia_gpu()
+                    else "Install Voice Studio Lite (CPU) instead."
+                )
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"{cat_entry.get('name', req_id)} requires an NVIDIA CUDA GPU. {hint}",
+                )
         min_core = str(cat_entry.get("min_core_version") or "")
         if min_core and parse_version(min_core) > parse_version(settings.core_version):
             raise HTTPException(

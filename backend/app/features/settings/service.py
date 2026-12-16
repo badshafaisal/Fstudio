@@ -3,6 +3,8 @@ from pathlib import Path
 import string
 from fastapi import HTTPException
 from backend.app.core.config import ROOT_DIR, resolve_path_value, settings
+from backend.app.shared.gpu_detect import get_compute_preferences, resolve_effective_threads
+from backend.app.shared.hardware_probe import get_cpu_cores, probe_hardware
 from .repository import (
     clear_global_inbox,
     clear_projects_root,
@@ -11,7 +13,10 @@ from .repository import (
     resolve_active_global_inbox,
     resolve_active_projects_root,
     resolve_default_downloads,
+    save_cpu_threads,
     save_global_inbox,
+    save_low_priority_cpu,
+    save_preferred_compute_device,
     save_projects_root,
 )
 from .schemas import CreateDirectoryRequest, UpdatePreferencesRequest
@@ -35,6 +40,7 @@ def get_preferences_payload() -> dict:
     configured_inbox = get_saved_global_inbox()
     active_inbox = resolve_active_global_inbox()
     default_downloads = resolve_default_downloads()
+    compute = get_compute_preferences()
     return {
         "projects_dir": str(active),
         "projects_dir_name": active.name or str(active),
@@ -49,6 +55,11 @@ def get_preferences_payload() -> dict:
         "inbox_exists": active_inbox.is_dir(),
         "studio_root": str(ROOT_DIR),
         "exists": active.is_dir(),
+        "preferred_compute_device": compute["preferred_compute_device"],
+        "cpu_threads": compute["cpu_threads"],
+        "effective_cpu_threads": resolve_effective_threads(compute["cpu_threads"]),
+        "low_priority_cpu": compute["low_priority_cpu"],
+        "hardware": probe_hardware(),
     }
 
 
@@ -112,6 +123,20 @@ def update_preferences_service(payload: UpdatePreferencesRequest) -> dict:
             expanded_inbox = Path(raw_inbox).expanduser()
             stored_inbox = str(inbox_target) if expanded_inbox.is_absolute() else raw_inbox
             save_global_inbox(stored_inbox)
+
+    if payload.preferred_compute_device is not None:
+        dev = payload.preferred_compute_device.strip().lower()
+        if dev not in {"auto", "cuda", "cpu"}:
+            raise HTTPException(status_code=400, detail="Compute device must be 'auto', 'cuda', or 'cpu'.")
+        save_preferred_compute_device(dev)
+
+    if payload.cpu_threads is not None:
+        cores = get_cpu_cores()
+        threads = max(0, min(cores, int(payload.cpu_threads)))
+        save_cpu_threads(threads)
+
+    if payload.low_priority_cpu is not None:
+        save_low_priority_cpu(bool(payload.low_priority_cpu))
 
     return get_preferences_payload()
 

@@ -12,7 +12,7 @@ from backend.app.registry import (
     discover_installed_module_dirs,
     load_module_manifest,
 )
-from backend.app.shared.gpu_detect import probe_nvidia_gpu
+from backend.app.shared.gpu_detect import has_physical_nvidia_gpu, probe_nvidia_gpu
 from .model_scanner import path_size_bytes
 
 DEFAULT_REMOTE_CATALOG_URL = (
@@ -174,6 +174,12 @@ def list_modules_overview() -> dict[str, Any]:
 
     all_ids = sorted(set(catalog_map.keys()) | set(disk_map.keys()))
     gpu_info = probe_nvidia_gpu()
+    physical_gpu = has_physical_nvidia_gpu() if not gpu_info.get("eligible") else True
+    gpu_block_msg = (
+        "Launched in CPU mode — restart with run_gpu to install, or use Voice Studio Lite (CPU)."
+        if (not gpu_info.get("eligible") and gpu_info.get("reason") == "cpu_mode" and physical_gpu)
+        else "No NVIDIA GPU detected — install Voice Studio Lite (CPU) instead."
+    )
     disk = shutil.disk_usage(str(ROOT_DIR))
     legacy_dir = ROOT_DIR / "backend" / "app" / "features"
 
@@ -252,6 +258,9 @@ def list_modules_overview() -> dict[str, Any]:
                 "disk_bytes": path_size_bytes(mod_dir) if mod_dir else 0,
                 "error": err,
                 "gpu_blocked": bool(base.get("requires_gpu")) and not bool(gpu_info.get("eligible")),
+                "gpu_block_reason": (
+                    gpu_block_msg if (bool(base.get("requires_gpu")) and not bool(gpu_info.get("eligible"))) else ""
+                ),
             }
         )
 

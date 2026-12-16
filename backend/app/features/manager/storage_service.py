@@ -18,6 +18,7 @@ def get_storage_summary() -> dict[str, Any]:
         {"id": "modules", "label": "Installed Tools (modules/)", "path": str(modules_dir), "bytes": path_size_bytes(modules_dir), "clearable": False},
         {"id": "venv", "label": "Core Python Runtime (venv)", "path": str(rt / "venv"), "bytes": path_size_bytes(rt / "venv"), "clearable": False},
         {"id": "venv_tts", "label": "Voice GPU Runtime (venv-tts)", "path": str(rt / "venv-tts"), "bytes": path_size_bytes(rt / "venv-tts"), "clearable": False},
+        {"id": "venv_tts_cpu", "label": "Voice CPU Runtime (venv-tts-cpu)", "path": str(rt / "venv-tts-cpu"), "bytes": path_size_bytes(rt / "venv-tts-cpu"), "clearable": False},
         {"id": "node_ffmpeg", "label": "Node.js + FFmpeg + Python", "path": str(rt), "bytes": path_size_bytes(rt / "node") + path_size_bytes(rt / "ffmpeg") + path_size_bytes(rt / "python"), "clearable": False},
         {"id": "previews", "label": "Media Preview Proxies", "path": str(cache / "previews"), "bytes": path_size_bytes(cache / "previews"), "clearable": True, "cache_key": "previews"},
         {"id": "tmp", "label": "Temporary Files (tmp)", "path": str(cache / "tmp"), "bytes": path_size_bytes(cache / "tmp"), "clearable": True, "cache_key": "tmp"},
@@ -29,8 +30,8 @@ def get_storage_summary() -> dict[str, Any]:
     # Also include any additional isolated module venvs (e.g. runtime/venv-img)
     if rt.is_dir():
         for child in sorted(rt.iterdir(), key=lambda p: p.name):
-            if child.is_dir() and child.name.startswith("venv-") and child.name != "venv-tts":
-                sections.insert(4, {"id": child.name, "label": f"Module Runtime ({child.name})", "path": str(child), "bytes": path_size_bytes(child), "clearable": False})
+            if child.is_dir() and child.name.startswith("venv-") and child.name not in {"venv-tts", "venv-tts-cpu"}:
+                sections.insert(5, {"id": child.name, "label": f"Module Runtime ({child.name})", "path": str(child), "bytes": path_size_bytes(child), "clearable": False})
 
     root_disk = shutil.disk_usage(str(ROOT_DIR))
     models_disk = shutil.disk_usage(str(models_dir if models_dir.exists() else ROOT_DIR))

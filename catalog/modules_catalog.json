@@ -294,22 +294,92 @@
     },
     {
       "schema_version": "fstudio.module.v1",
-      "id": "voice",
-      "name": "Voice Studio",
-      "version": "1.0.2",
+      "id": "voice_lite",
+      "name": "Voice Studio Lite (CPU)",
+      "version": "1.0.0",
       "category": "AI & Audio",
-      "tagline": "Chatterbox AI voice generation & cloning (GPU)",
-      "description": "Local Chatterbox Main 500M TTS with zero-shot voice cloning, smart sentence chunking, inline [pause Xs] timing, and pitch-preserving speed control.",
-      "icon": "Mic",
-      "accent": "text-accent",
+      "tagline": "Fast CPU ONNX voiceover \u2014 Kokoro v1 & Piper (no GPU needed)",
+      "description": "Lightweight local ONNX TTS powered by Kokoro v1.0 (27+ studio voices, fp32/int8) and Piper. Runs on any CPU PC with zero PyTorch and zero system dependencies, smart sentence chunking, [pause Xs] tags, and broadcast loudness mastering.",
+      "changelog": "Initial release with Kokoro v1.0, Kokoro v1.0 int8, and Piper English Lessac on isolated runtime/venv-tts-cpu.",
+      "icon": "AudioLines",
+      "accent": "text-info",
       "order": 60,
-      "requires_gpu": true,
-      "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/voice.zip",
-      "sha256": "3dda925065966b5545776b7d7118d739be7dae5834640fe32ab52804369681f7",
+      "requires_gpu": false,
+      "min_core_version": "0.3.2",
       "ui_slots": {
         "sidebar": {
-          "label": "Voice Studio",
+          "label": "Voice Studio Lite",
+          "mode": "deck"
+        },
+        "deck": "VoiceLiteDeck"
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "hooks": "backend/hooks.py",
+        "api_prefix": "/api/voice-lite",
+        "job_namespace": "voice_lite"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "venv-tts-cpu",
+        "managed_by_module": false,
+        "python_packages": [],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.03,
+        "python_deps": 120,
+        "default_model": 338
+      },
+      "models": [
+        {
+          "id": "voice/kokoro-v1",
+          "label": "Kokoro v1.0 (CPU \u00b7 Best, 27 voices)",
+          "size_mb": 338,
+          "required": false,
+          "default_selected": true
+        },
+        {
+          "id": "voice/kokoro-v1-int8",
+          "label": "Kokoro v1.0 int8 (CPU \u00b7 Light, 27 voices)",
+          "size_mb": 116,
+          "required": false,
+          "default_selected": false
+        },
+        {
+          "id": "voice/piper-en-lessac",
+          "label": "Piper Lessac (CPU \u00b7 Ultra-Light)",
+          "size_mb": 63,
+          "required": false,
+          "default_selected": false
+        }
+      ],
+      "db_tables": [],
+      "restart_on_uninstall": "if_loaded_native",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/voice_lite.zip",
+      "sha256": "8aa933aa7412e67ff5d18e06bb3c9e96867dde4fd64bb8feec66c98fddbfa7a2"
+    },
+    {
+      "schema_version": "fstudio.module.v1",
+      "id": "voice",
+      "name": "Voice Studio Pro (GPU)",
+      "version": "1.0.3",
+      "category": "AI & Audio",
+      "tagline": "Chatterbox AI voice generation & cloning (GPU, optional CPU switch)",
+      "description": "Local Chatterbox Main 500M TTS with zero-shot voice cloning, smart sentence chunking, inline [pause Xs] timing, pitch-preserving speed control, and GPU/CPU quick switching for GPU PCs.",
+      "icon": "Mic",
+      "accent": "text-accent",
+      "order": 61,
+      "requires_gpu": true,
+      "min_core_version": "0.3.2",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/voice.zip",
+      "sha256": "31878c519bd7ba27005e5d2b6e34c634b6de73d68d2763ea0c449555095d9560",
+      "ui_slots": {
+        "sidebar": {
+          "label": "Voice Studio Pro",
           "mode": "deck"
         },
         "deck": "VoiceStudioDeck"
@@ -346,7 +416,7 @@
       ],
       "db_tables": [],
       "restart_on_uninstall": "if_loaded_native",
-      "changelog": "Load from script now uses Core rawFileUrl so it works even without Script Editor installed."
+      "changelog": "Renamed to Voice Studio Pro (GPU) and added Auto/GPU/CPU dropdown switching with CPU thread cap and low-VRAM hint."
     },
     {
       "schema_version": "fstudio.module.v1",

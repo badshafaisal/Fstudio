@@ -42,3 +42,15 @@ def resolve_active_global_inbox():
 
 def resolve_default_downloads():
     return get_default_downloads_dir()
+
+
+def save_preferred_compute_device(value: str) -> None:
+    set_app_setting("preferred_compute_device", value)
+
+
+def save_cpu_threads(value: int) -> None:
+    set_app_setting("cpu_threads", str(value))
+
+
+def save_low_priority_cpu(value: bool) -> None:
+    set_app_setting("low_priority_cpu", "1" if value else "0")

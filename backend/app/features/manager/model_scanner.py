@@ -171,6 +171,7 @@ def scan_all_models() -> dict[str, Any]:
                 "status": status,
                 "size_bytes": size_b,
                 "path": display_path,
+                "in_catalog": True,
                 "is_custom": False,
             }
         )
@@ -206,6 +207,7 @@ def scan_all_models() -> dict[str, Any]:
                     "status": st,
                     "size_bytes": path_size_bytes(child, follow_symlinks=True),
                     "path": str(child),
+                    "in_catalog": False,
                     "is_custom": True,
                 }
             )

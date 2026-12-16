@@ -83,7 +83,7 @@ export default function ModuleActionDialog({
                 <span className="inline-flex items-center gap-1.5">
                   <Cpu className="w-3.5 h-3.5 shrink-0" />
                   {mod.gpu_blocked
-                    ? 'Requires an NVIDIA CUDA GPU. Launch with run_gpu on a supported GPU PC.'
+                    ? mod.gpu_block_reason || 'Requires an NVIDIA CUDA GPU — install Voice Studio Lite (CPU) instead.'
                     : 'NVIDIA CUDA GPU detected — eligible for installation.'}
                 </span>
               </Alert>

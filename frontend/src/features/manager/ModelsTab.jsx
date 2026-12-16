@@ -325,7 +325,11 @@ export default function ModelsTab({
                     </div>
                     <p className="text-[11px] text-ink-muted truncate mt-0.5">
                       {m.description || m.id}
-                      {m.vram_hint ? ` · VRAM ${m.vram_hint}` : ''}
+                      {m.vram_hint
+                        ? /ram|cpu/i.test(m.vram_hint)
+                          ? ` · ${m.vram_hint}`
+                          : ` · VRAM ${m.vram_hint}`
+                        : ''}
                     </p>
                   </div>
 

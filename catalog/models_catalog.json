@@ -84,6 +84,75 @@
       "vram_hint": "~4.2 GB (CUDA)",
       "requires_token": false,
       "description": "Natural expressive TTS and zero-shot voice cloning weights for Voice Studio."
+    },
+    {
+      "id": "voice/kokoro-v1",
+      "name": "Kokoro v1.0 (CPU · Best)",
+      "category": "voice",
+      "folder_name": "kokoro-v1",
+      "module_id": "voice_lite",
+      "repo_id": "",
+      "direct_files": [
+        {
+          "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx",
+          "filename": "kokoro-v1.0.onnx"
+        },
+        {
+          "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin",
+          "filename": "voices-v1.0.bin"
+        }
+      ],
+      "required_files": ["kokoro-v1.0.onnx", "voices-v1.0.bin"],
+      "estimated_mb": 338,
+      "vram_hint": "~1.2 GB RAM (CPU)",
+      "requires_token": false,
+      "description": "Natural studio-grade 82M ONNX TTS with 26+ built-in voices. Runs fast on CPU."
+    },
+    {
+      "id": "voice/kokoro-v1-int8",
+      "name": "Kokoro v1.0 int8 (CPU · Light)",
+      "category": "voice",
+      "folder_name": "kokoro-v1-int8",
+      "module_id": "voice_lite",
+      "repo_id": "",
+      "direct_files": [
+        {
+          "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx",
+          "filename": "kokoro-v1.0.int8.onnx"
+        },
+        {
+          "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin",
+          "filename": "voices-v1.0.bin"
+        }
+      ],
+      "required_files": ["kokoro-v1.0.int8.onnx", "voices-v1.0.bin"],
+      "estimated_mb": 116,
+      "vram_hint": "~0.6 GB RAM (CPU)",
+      "requires_token": false,
+      "description": "Quantized int8 Kokoro ONNX model for low-RAM PCs with minimal quality tradeoff."
+    },
+    {
+      "id": "voice/piper-en-lessac",
+      "name": "Piper English Lessac (CPU · Ultra-Light)",
+      "category": "voice",
+      "folder_name": "piper-en-lessac",
+      "module_id": "voice_lite",
+      "repo_id": "",
+      "direct_files": [
+        {
+          "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx",
+          "filename": "en_US-lessac-medium.onnx"
+        },
+        {
+          "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json",
+          "filename": "en_US-lessac-medium.onnx.json"
+        }
+      ],
+      "required_files": ["en_US-lessac-medium.onnx", "en_US-lessac-medium.onnx.json"],
+      "estimated_mb": 63,
+      "vram_hint": "~0.3 GB RAM (CPU)",
+      "requires_token": false,
+      "description": "Ultra-fast, ultra-light offline English neural voice ideal for older laptops & low RAM."
     }
   ]
 }
