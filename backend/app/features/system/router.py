@@ -1,8 +1,13 @@
 from fastapi import APIRouter
+from pydantic import BaseModel
 from backend.app.registry import LOADED_FEATURES
-from .service import apply_git_update, get_health_info, get_update_status
+from .service import apply_git_update, get_health_info, get_update_status, schedule_full_restart
 
 router = APIRouter(prefix="/api/system", tags=["system"])
+
+
+class RestartRequest(BaseModel):
+    reason: str = "user"
 
 
 @router.get("/health")
@@ -18,3 +23,8 @@ def system_update_status() -> dict:
 @router.post("/update")
 def system_update() -> dict:
     return apply_git_update()
+
+
+@router.post("/restart")
+def system_restart(payload: RestartRequest | None = None) -> dict:
+    return schedule_full_restart(payload.reason if payload else "user")

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, RotateCw } from 'lucide-react'
 import { API_URL } from './api/client.js'
 import { useTheme } from './hooks/useTheme.js'
+import { triggerFullAppRestart } from './core/appRestart.js'
+import RestartOverlay from './core/RestartOverlay.jsx'
 import { useModuleRegistry } from './core/moduleRuntime.jsx'
 import ModuleSlot from './core/ModuleSlot.jsx'
 import { AppShell, StatusBar, TopHeader } from './components/layout'
@@ -87,6 +89,7 @@ export default function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [managerOpen, setManagerOpen] = useState(false)
+  const [restartState, setRestartState] = useState(null) // null | { phase, message }
   const [openModalModuleId, setOpenModalModuleId] = useState(null)
   const [activeJobsByModule, setActiveJobsByModule] = useState({})
   const [settingsVersion, setSettingsVersion] = useState(0)
@@ -309,6 +312,42 @@ export default function App() {
     setProjectInUrl('')
   }, [])
 
+  const handleRestartApp = useCallback(
+    async (reason = 'user', { skipConfirm = false } = {}) => {
+      if (restartState) return
+      if (!skipConfirm && totalActiveJobs > 0) {
+        const ok = window.confirm(
+          `${totalActiveJobs} background job(s) are still running. Restart Fstudio anyway?`
+        )
+        if (!ok) return
+      } else if (!skipConfirm && reason === 'sidebar') {
+        const ok = window.confirm('Restart Fstudio (backend, frontend & terminal launcher)?')
+        if (!ok) return
+      }
+
+      setManagerOpen(false)
+      setUpdateDialog(null)
+      setRestartState({ phase: 'restarting', message: 'Requesting full restart...' })
+      try {
+        const result = await triggerFullAppRestart({
+          reason,
+          prevBootId: health?.boot_id || '',
+          onStatus: (message) => setRestartState({ phase: 'restarting', message }),
+        })
+        if (result?.timedOut) {
+          setRestartState({
+            phase: 'timeout',
+            message: 'Restart is taking longer than expected. Check your terminal or reload manually.',
+          })
+        }
+      } catch (err) {
+        setRestartState(null)
+        notify(err.message || 'Could not restart Fstudio.', 'error')
+      }
+    },
+    [restartState, totalActiveJobs, health?.boot_id, notify]
+  )
+
   const handleUpdate = async () => {
     setUpdating(true)
     try {
@@ -324,7 +363,10 @@ export default function App() {
         setUpdateDialog({
           kind: 'done',
           title: 'Update Done',
-          message: `Fstudio has been updated successfully.${syncedText}`,
+          restartRequired: Boolean(data.restart_required),
+          message: `Fstudio has been updated successfully.${syncedText}${
+            data.restart_required ? ' Restart is recommended to load updated backend code.' : ''
+          }`,
         })
       } else {
         setUpdateDialog({
@@ -382,6 +424,7 @@ export default function App() {
             onUpdate={handleUpdate}
             onOpenSettings={() => setSettingsOpen(true)}
             onOpenManager={() => setManagerOpen(true)}
+            onRestartApp={handleRestartApp}
             restartRequired={restartRequired}
           />
         }
@@ -464,6 +507,7 @@ export default function App() {
           refreshModules()
           loadStatus()
         }}
+        onRestartApp={handleRestartApp}
         onNotify={notify}
       />
 
@@ -502,15 +546,32 @@ export default function App() {
         {updateDialog && (
           <div className="p-4 space-y-3">
             <p className="text-xs text-ink-2 leading-relaxed">{updateDialog.message}</p>
-            <div className="flex justify-end pt-1">
-              <Button variant="secondary" size="md" onClick={() => setUpdateDialog(null)}>
-                OK
-              </Button>
+            <div className="flex justify-end gap-2 pt-1">
+              {updateDialog.restartRequired ? (
+                <>
+                  <Button variant="ghost" size="md" onClick={() => setUpdateDialog(null)}>
+                    Later
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    icon={RotateCw}
+                    onClick={() => handleRestartApp('update', { skipConfirm: true })}
+                  >
+                    Restart Now
+                  </Button>
+                </>
+              ) : (
+                <Button variant="secondary" size="md" onClick={() => setUpdateDialog(null)}>
+                  OK
+                </Button>
+              )}
             </div>
           </div>
         )}
       </Modal>
 
+      <RestartOverlay state={restartState} onDismiss={() => setRestartState(null)} />
       <Toast toasts={toasts} onDismiss={dismissToast} />
     </>
   )

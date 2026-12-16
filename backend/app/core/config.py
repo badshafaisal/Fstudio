@@ -77,6 +77,10 @@ class Settings(BaseSettings):
         return self.resolved_data_dir / "pending_cleanup.json"
 
     @property
+    def restart_signal_file(self) -> Path:
+        return self.resolved_data_dir / "restart.signal"
+
+    @property
     def resolved_runtime_dir(self) -> Path:
         return (ROOT_DIR / "runtime").resolve()
 

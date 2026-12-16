@@ -6,11 +6,12 @@ import {
   LayoutGrid,
   Plus,
   RefreshCw,
+  RotateCw,
   Settings,
 } from 'lucide-react'
 import { getModuleIcon } from '../../core/iconMap.js'
 import { useModuleRegistry } from '../../core/moduleRuntime.jsx'
-import { Button } from '../../components/ui'
+import { Button, IconButton } from '../../components/ui'
 
 export default function ToolsSidebar({
   currentProject,
@@ -26,6 +27,7 @@ export default function ToolsSidebar({
   onUpdate,
   onOpenSettings,
   onOpenManager,
+  onRestartApp,
   restartRequired = false,
 }) {
   const { sidebarModules, moduleUpdateCount, loading: modulesLoading } = useModuleRegistry()
@@ -249,17 +251,30 @@ export default function ToolsSidebar({
             </span>
           </div>
 
-          <Button
-            variant={hasUpdate ? 'primary' : 'ghost'}
-            size="xs"
-            onClick={onUpdate}
-            disabled={updating}
-            icon={RefreshCw}
-            iconClassName={`w-3 h-3 ${updating ? 'animate-spin' : ''}`}
-            className="shrink-0"
-          >
-            {updating ? 'Updating' : 'Update'}
-          </Button>
+          <div className="flex items-center gap-1 shrink-0">
+            <Button
+              variant={hasUpdate ? 'primary' : 'ghost'}
+              size="xs"
+              onClick={onUpdate}
+              disabled={updating}
+              icon={RefreshCw}
+              iconClassName={`w-3 h-3 ${updating ? 'animate-spin' : ''}`}
+              className="shrink-0"
+            >
+              {updating ? 'Updating' : 'Update'}
+            </Button>
+            {onRestartApp && (
+              <IconButton
+                variant={restartRequired ? 'warning' : 'ghost'}
+                size="xs"
+                onClick={() => onRestartApp('sidebar')}
+                title="Restart entire Fstudio app (backend, frontend & terminal launcher)"
+                aria-label="Restart Fstudio"
+              >
+                <RotateCw className="w-3 h-3" />
+              </IconButton>
+            )}
+          </div>
         </div>
       </div>
     </aside>

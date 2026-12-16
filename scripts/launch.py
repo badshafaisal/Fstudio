@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import sysconfig
@@ -211,12 +212,40 @@ def _terminate_process(proc: subprocess.Popen) -> None:
         except subprocess.TimeoutExpired:
             proc.kill()
     else:
-        proc.terminate()
+        try:
+            pgid = os.getpgid(proc.pid)
+            os.killpg(pgid, signal.SIGTERM)
+        except ProcessLookupError:
+            return
         try:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            proc.kill()
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            except ProcessLookupError:
+                pass
             proc.wait(timeout=2)
+
+
+def _wait_ports_free(host: str, ports: list[str], timeout: float = 5.0) -> None:
+    """Wait briefly until backend & frontend sockets close before relaunching."""
+    check_host = "127.0.0.1" if host in {"0.0.0.0", "::", ""} else host
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        busy = False
+        for raw_port in ports:
+            try:
+                p = int(raw_port)
+            except (TypeError, ValueError):
+                continue
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.settimeout(0.2)
+                if sock.connect_ex((check_host, p)) == 0:
+                    busy = True
+                    break
+        if not busy:
+            return
+        time.sleep(0.2)
 
 
 def main() -> int:
@@ -278,9 +307,13 @@ def main() -> int:
         return 1
 
     run_pending_cleanup()
+    restart_signal = ROOT_DIR / "data" / "restart.signal"
+    restart_signal.unlink(missing_ok=True)
+    env["STUDIO_MANAGED_LAUNCHER"] = "1"
+    env["STUDIO_LAUNCHER_PID"] = str(os.getpid())
 
     def _spawn_backend() -> subprocess.Popen:
-        print(f"Starting Fstudio Backend ({device.upper()}) at http://{host}:{backend_port} ...")
+        print(f"Starting Fstudio Backend ({device.upper()}) at http://{host}:{backend_port} ...", flush=True)
         return subprocess.Popen(
             [
                 sys.executable,
@@ -297,6 +330,7 @@ def main() -> int:
             ],
             cwd=str(ROOT_DIR),
             env=env,
+            start_new_session=(os.name != "nt"),
         )
 
     backend_proc = _spawn_backend()
@@ -306,30 +340,44 @@ def main() -> int:
     frontend_proc: subprocess.Popen | None = None
     npm_bin = shutil.which("npm.cmd", path=env.get("PATH")) or shutil.which("npm", path=env.get("PATH"))
     if (frontend_dir / "package.json").is_file() and npm_bin:
-        print(f"Starting Fstudio Frontend at http://{host}:{frontend_port} ...")
+        print(f"Starting Fstudio Frontend at http://{host}:{frontend_port} ...", flush=True)
         frontend_proc = subprocess.Popen(
             [npm_bin, "run", "dev", "--", "--port", frontend_port, "--host", host],
             cwd=str(frontend_dir),
             env=env,
+            start_new_session=(os.name != "nt"),
         )
         processes.append(frontend_proc)
 
+    def _do_full_restart() -> int:
+        nonlocal shutting_down
+        shutting_down = True
+        restart_signal.unlink(missing_ok=True)
+        print("\n" + "=" * 60, flush=True)
+        print("  Restarting Fstudio (backend + frontend + launcher)...", flush=True)
+        print("=" * 60 + "\n", flush=True)
+        for proc in list(reversed(processes)):
+            _terminate_process(proc)
+        _wait_ports_free(host, [backend_port, frontend_port], timeout=6.0)
+        run_pending_cleanup()
+        reexec_cmd = [sys.executable, str(ROOT_DIR / "scripts" / "launch.py"), *sys.argv[1:]]
+        if os.name == "nt":
+            return subprocess.call(reexec_cmd, cwd=str(ROOT_DIR))
+        os.execv(sys.executable, reexec_cmd)
+
     while True:
+        if restart_signal.is_file() and not shutting_down:
+            return _do_full_restart()
         b_rc = backend_proc.poll()
         if b_rc is not None:
             if b_rc == RESTART_EXIT_CODE and not shutting_down:
-                print("Backend requested clean restart (Studio Manager)...")
-                if backend_proc in processes:
-                    processes.remove(backend_proc)
-                time.sleep(0.6)
-                run_pending_cleanup()
-                backend_proc = _spawn_backend()
-                processes.append(backend_proc)
-            else:
-                shutdown()
-        if frontend_proc is not None and frontend_proc.poll() is not None:
+                return _do_full_restart()
             shutdown()
-        time.sleep(0.5)
+        if frontend_proc is not None and frontend_proc.poll() is not None:
+            if restart_signal.is_file() and not shutting_down:
+                return _do_full_restart()
+            shutdown()
+        time.sleep(0.4)
 
 
 if __name__ == "__main__":

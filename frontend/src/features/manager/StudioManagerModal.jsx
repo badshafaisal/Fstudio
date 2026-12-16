@@ -15,12 +15,19 @@ const TABS = [
   { id: 'storage', label: 'Storage & Runtime', icon: HardDrive },
 ]
 
-export default function StudioManagerModal({ open, onClose, onModulesChanged, onNotify }) {
+export default function StudioManagerModal({
+  open,
+  onClose,
+  onModulesChanged,
+  onRestartApp,
+  onNotify,
+}) {
   const [activeTab, setActiveTab] = useState('modules')
   const [pendingAction, setPendingAction] = useState(null)
   const tabRefs = useRef([])
 
   const mgr = useStudioManager({ open, onModulesChanged, onNotify })
+  const handleRestart = onRestartApp ? () => onRestartApp('manager') : mgr.restartBackend
 
   const installedModelIds = useMemo(() => {
     const set = new Set()
@@ -122,13 +129,13 @@ export default function StudioManagerModal({ open, onClose, onModulesChanged, on
           <div className="px-4 pt-3 shrink-0">
             <Alert tone="warning" compact>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span>Restart Fstudio to finish cleaning up locked module files.</span>
+                <span>Restart Fstudio to apply updates and finish cleaning up files.</span>
                 <Button
                   size="xs"
                   variant="warning"
                   icon={RotateCw}
                   loading={mgr.busyAction === 'restart'}
-                  onClick={mgr.restartBackend}
+                  onClick={handleRestart}
                 >
                   Restart Now
                 </Button>
@@ -182,7 +189,7 @@ export default function StudioManagerModal({ open, onClose, onModulesChanged, on
               onUpdateModule={mgr.installModule}
               onUpdateAllModules={mgr.updateAllModules}
               onInstallNew={(module) => setPendingAction({ mode: 'install', module })}
-              onRestart={mgr.restartBackend}
+              onRestart={handleRestart}
               onCancelJob={mgr.cancelJob}
             />
           ) : activeTab === 'models' ? (

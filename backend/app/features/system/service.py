@@ -6,6 +6,7 @@ import sys
 from fastapi import HTTPException
 from backend.app.core.config import ROOT_DIR, settings
 from backend.app.core.database import get_db_path, get_schema_version, init_db
+from backend.app.core.lifecycle import BOOT_ID, is_managed_launcher, schedule_full_restart
 from backend.app.shared.gpu_detect import active_compute_device, probe_nvidia_gpu
 
 
@@ -51,6 +52,8 @@ def get_health_info(loaded_features: list[str]) -> dict:
     gpu = probe_nvidia_gpu()
     return {
         "status": "ok",
+        "boot_id": BOOT_ID,
+        "can_restart": is_managed_launcher(),
         "core_version": settings.core_version,
         "compute_device": active_compute_device(),
         "configured_compute_device": settings.compute_device,

@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException
 from backend.app.core.config import ROOT_DIR, settings
 from backend.app.core.database import get_connection, purge_module_db_records
 from backend.app.core.job_queue import job_queue
+from backend.app.core.lifecycle import schedule_full_restart
 from backend.app.registry import FAILED_MODULES, mount_module, unmount_module
 from backend.app.shared.gpu_detect import probe_nvidia_gpu
 from .model_downloader import (
@@ -442,10 +443,5 @@ def toggle_module(app: FastAPI, module_id: str, enabled: bool) -> dict[str, Any]
 
 
 def request_clean_restart() -> dict[str, Any]:
-    """Exit with code 42 so scripts/launch.py runs pending_cleanup.json and restarts the backend."""
-    def _exit_soon() -> None:
-        time.sleep(0.5)
-        os._exit(42)
-
-    threading.Thread(target=_exit_soon, daemon=True).start()
-    return {"restarting": True, "exit_code": 42}
+    """Signal scripts/launch.py to perform a full restart (backend + frontend + launcher)."""
+    return schedule_full_restart("manager")
