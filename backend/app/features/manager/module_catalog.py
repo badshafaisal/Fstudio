@@ -16,7 +16,7 @@ from backend.app.shared.gpu_detect import probe_nvidia_gpu
 from .model_scanner import path_size_bytes
 
 DEFAULT_REMOTE_CATALOG_URL = (
-    "https://raw.githubusercontent.com/badshafaisal/StudioOS/main/catalog/modules_catalog.json"
+    "https://raw.githubusercontent.com/badshafaisal/Fstudio/main/catalog/modules_catalog.json"
 )
 
 
@@ -65,7 +65,7 @@ def refresh_remote_catalog() -> dict[str, Any]:
     if proxy:
         handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
     opener = urllib.request.build_opener(*handlers)
-    req = urllib.request.Request(url, headers={"User-Agent": f"StudioOS/{settings.core_version}"})
+    req = urllib.request.Request(url, headers={"User-Agent": f"Fstudio/{settings.core_version}"})
     with opener.open(req, timeout=15) as resp:
         raw = resp.read().decode("utf-8")
     data = json.loads(raw)

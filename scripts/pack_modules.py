@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Developer CLI: validate and package StudioOS/modules/<id>/ into dist_modules/<id>.zip
+"""Developer CLI: validate and package Fstudio/modules/<id>/ into dist_modules/<id>.zip
 and update SHA-256 checksums + code sizes in catalog/modules_catalog.json.
 """
 import argparse
@@ -66,12 +66,12 @@ def update_catalog(results: list[tuple[dict, Path, str, float]]) -> None:
     else:
         CATALOG_FILE.parent.mkdir(parents=True, exist_ok=True)
         data = {
-            "schema_version": "studioos.modules_catalog.v1",
-            "release_base_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest",
+            "schema_version": "fstudio.modules_catalog.v1",
+            "release_base_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest",
             "modules": [],
         }
 
-    base_url = str(data.get("release_base_url") or "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest").rstrip("/")
+    base_url = str(data.get("release_base_url") or "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest").rstrip("/")
     by_id = {str(m["id"]): m for m in data.get("modules") or [] if isinstance(m, dict) and m.get("id")}
 
     for manifest, _zip, sha, size_mb in results:
@@ -93,7 +93,7 @@ def update_catalog(results: list[tuple[dict, Path, str, float]]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Package StudioOS modular tool bundles.")
+    parser = argparse.ArgumentParser(description="Package Fstudio modular tool bundles.")
     parser.add_argument("modules", nargs="*", help="Module IDs under ./modules/ to pack")
     parser.add_argument("--all", action="store_true", help="Pack all modules under ./modules/")
     parser.add_argument("--no-catalog", action="store_true", help="Skip updating catalog/modules_catalog.json")

@@ -322,7 +322,7 @@ export function useStudioManager({ open, onModulesChanged, onNotify }) {
     () =>
       runAction('restart', async () => {
         await apiFetch('/api/manager/restart', { method: 'POST' })
-        onNotify?.('Restarting StudioOS backend...', 'info')
+        onNotify?.('Restarting Fstudio backend...', 'info')
         setTimeout(() => window.location.reload(), 2500)
       }),
     [runAction, onNotify]

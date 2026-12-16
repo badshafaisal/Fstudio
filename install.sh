@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 
-# Detect StudioOS root folder dynamically (no hardcoded paths)
+# Detect Fstudio root folder dynamically (no hardcoded paths)
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 NODE_VERSION="v22.14.0"
 
@@ -25,7 +25,7 @@ if [ ! -x "$UV_BIN" ]; then
     curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$ROOT_DIR/runtime/bin" UV_NO_MODIFY_PATH=1 sh
 fi
 
-# Keep all downloaded Python binaries and caches inside StudioOS/
+# Keep all downloaded Python binaries and caches inside Fstudio/
 export UV_CACHE_DIR="$ROOT_DIR/cache/uv"
 export UV_PYTHON_INSTALL_DIR="$ROOT_DIR/runtime/python"
 export TMPDIR="$ROOT_DIR/cache/tmp"
@@ -111,4 +111,4 @@ if [ -f "$ROOT_DIR/frontend/package.json" ]; then
     npm_config_cache="$ROOT_DIR/cache/npm" "$NPM_BIN" --prefix "$ROOT_DIR/frontend" install
 fi
 
-echo "StudioOS setup complete!"
+echo "Fstudio setup complete!"

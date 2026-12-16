@@ -2,12 +2,12 @@ import os
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Resolve StudioOS root dynamically from env or relative to backend/app/core/config.py (parents[3])
+# Resolve Fstudio root dynamically from env or relative to backend/app/core/config.py (parents[3])
 ROOT_DIR = Path(os.environ.get("STUDIO_ROOT") or Path(__file__).resolve().parents[3]).resolve()
 
 
 def resolve_path_value(raw_path: str) -> Path:
-    """Resolve an absolute, ~-prefixed, or StudioOS-relative path cleanly on Linux & Windows."""
+    """Resolve an absolute, ~-prefixed, or Fstudio-relative path cleanly on Linux & Windows."""
     candidate = Path(raw_path.strip()).expanduser()
     if candidate.is_absolute():
         return candidate.resolve()
@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     frontend_port: int = 5173
     compute_device: str = "auto"
 
-    projects_dir: str = "../StudioOS_Projects"
+    projects_dir: str = "../Fstudio_Projects"
     models_dir: str = "./models"
     modules_dir: str = "./modules"
     data_dir: str = "./data"
@@ -46,7 +46,7 @@ class Settings(BaseSettings):
 
     @property
     def default_sibling_projects_dir(self) -> Path:
-        return (ROOT_DIR.parent / "StudioOS_Projects").resolve()
+        return (ROOT_DIR.parent / "Fstudio_Projects").resolve()
 
     @property
     def default_inside_projects_dir(self) -> Path:

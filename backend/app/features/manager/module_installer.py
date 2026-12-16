@@ -116,7 +116,7 @@ def _run_hook(mod_dir: Path, manifest: dict[str, Any], hook_name: str) -> None:
     if mod_dir.resolve() not in hooks_path.parents or not hooks_path.is_file():
         return
     try:
-        spec = importlib.util.spec_from_file_location(f"_studioos_hook_{uuid.uuid4().hex[:8]}", str(hooks_path))
+        spec = importlib.util.spec_from_file_location(f"_fstudio_hook_{uuid.uuid4().hex[:8]}", str(hooks_path))
         if spec and spec.loader:
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
@@ -231,7 +231,7 @@ def _download_zip_to(job_id: str, url: str, dest_zip: Path, expected_sha256: str
     if proxy:
         handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
     opener = urllib.request.build_opener(*handlers)
-    req = urllib.request.Request(url, headers={"User-Agent": f"StudioOS/{settings.core_version}"})
+    req = urllib.request.Request(url, headers={"User-Agent": f"Fstudio/{settings.core_version}"})
     hasher = hashlib.sha256()
     with opener.open(req, timeout=30) as resp, dest_zip.open("wb") as out:
         total = int(resp.headers.get("Content-Length") or 0)

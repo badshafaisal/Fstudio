@@ -6,7 +6,7 @@ export const THEMES = [
   { id: 'eye-care', label: 'Eye Care' },
 ]
 
-const STORAGE_KEY = 'studioos:theme'
+const STORAGE_KEY = 'fstudio:theme'
 
 function readInitialTheme() {
   try {

@@ -3,7 +3,7 @@ from typing import Any
 from backend.app.core.config import settings
 from backend.app.core.database import get_active_models_dir
 
-# ComfyUI-style portable category folders inside StudioOS/models/ (or user-selected external drive)
+# ComfyUI-style portable category folders inside Fstudio/models/ (or user-selected external drive)
 MODEL_CATEGORIES: list[dict[str, str]] = [
     {"id": "whisper", "label": "Whisper (STT)", "description": "faster-whisper speech-to-text models for Subtitle Studio"},
     {"id": "voice", "label": "Voice (TTS)", "description": "Chatterbox & local TTS / voice cloning models"},

@@ -63,7 +63,7 @@ class ClearCacheRequest(BaseModel):
 
 
 class ModuleManifest(ExtensibleSchema):
-    schema_version: str = "studioos.module.v1"
+    schema_version: str = "fstudio.module.v1"
     id: str = Field(..., min_length=1, max_length=64)
     name: str = Field(..., min_length=1, max_length=80)
     version: str = "1.0.0"

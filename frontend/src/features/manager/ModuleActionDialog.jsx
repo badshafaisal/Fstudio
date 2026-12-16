@@ -102,7 +102,7 @@ export default function ModuleActionDialog({
                       {pyPkgs.join(', ')}
                     </p>
                   ) : (
-                    <p className="text-[10px] text-ink-muted">None — uses StudioOS Core only</p>
+                    <p className="text-[10px] text-ink-muted">None — uses Fstudio Core only</p>
                   )}
                 </div>
                 <span className="font-mono text-ink shrink-0">
@@ -149,7 +149,7 @@ export default function ModuleActionDialog({
 
             {notEnoughDisk && (
               <Alert tone="error" compact>
-                Not enough free disk space on the StudioOS drive.
+                Not enough free disk space on the Fstudio drive.
               </Alert>
             )}
           </>

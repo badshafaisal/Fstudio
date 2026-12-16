@@ -34,7 +34,7 @@ export default function TopHeader({
           >
             <FolderKanban className="w-3.5 h-3.5 text-accent" />
           </span>
-          <span className="tracking-tight">StudioOS</span>
+          <span className="tracking-tight">Fstudio</span>
         </button>
 
         <span className="text-ink-muted/50 text-xs">/</span>

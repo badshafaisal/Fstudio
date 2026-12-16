@@ -1,9 +1,9 @@
 {
-  "schema_version": "studioos.modules_catalog.v1",
-  "release_base_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest",
+  "schema_version": "fstudio.modules_catalog.v1",
+  "release_base_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest",
   "modules": [
     {
-      "schema_version": "studioos.module.v1",
+      "schema_version": "fstudio.module.v1",
       "id": "script_editor",
       "name": "Script Editor",
       "version": "1.0.0",
@@ -15,8 +15,8 @@
       "order": 10,
       "requires_gpu": false,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/script_editor.zip",
-      "sha256": "4dda36ba032c02741076eb9976c62c2665b7e8fe7bcb296eb90269dcc9081eae",
+      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/script_editor.zip",
+      "sha256": "02eee87cdc2cd708dd9477a184cd74bb27a9953232ba3c012eb492d463740b89",
       "ui_slots": {
         "sidebar": {
           "label": "Script Editor",
@@ -49,7 +49,7 @@
       "restart_on_uninstall": "never"
     },
     {
-      "schema_version": "studioos.module.v1",
+      "schema_version": "fstudio.module.v1",
       "id": "video_to_audio",
       "name": "Video -> Audio",
       "version": "1.0.0",
@@ -61,8 +61,8 @@
       "order": 20,
       "requires_gpu": false,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/video_to_audio.zip",
-      "sha256": "c5514f4a2f395c35ee23068e4fbbba3886bd27f9568f9492c9e06cfb8818d4b6",
+      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/video_to_audio.zip",
+      "sha256": "930d4326d1c8e8735c6beb9a4eea03e4cf198ea64bec922ad455c66a99c3f381",
       "ui_slots": {
         "sidebar": {
           "label": "Video \u2192 Audio",
@@ -105,7 +105,7 @@
       "restart_on_uninstall": "never"
     },
     {
-      "schema_version": "studioos.module.v1",
+      "schema_version": "fstudio.module.v1",
       "id": "global_inbox",
       "name": "Global Downloads",
       "version": "1.0.0",
@@ -117,8 +117,8 @@
       "order": 30,
       "requires_gpu": false,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/global_inbox.zip",
-      "sha256": "0a7df41db0005d637fb689330435678d1c3a4c5d9e35dad7b46dbb557a712e7c",
+      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/global_inbox.zip",
+      "sha256": "6cdb0f7fb550be2bb9ebca8c5144d1631884175c089c173bfed8ab91ba4b12ec",
       "ui_slots": {
         "sidebar": {
           "label": "Global Downloads",
@@ -152,7 +152,7 @@
       "restart_on_uninstall": "never"
     },
     {
-      "schema_version": "studioos.module.v1",
+      "schema_version": "fstudio.module.v1",
       "id": "downloader",
       "name": "URL Downloader",
       "version": "1.0.0",
@@ -164,8 +164,8 @@
       "order": 40,
       "requires_gpu": false,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/downloader.zip",
-      "sha256": "3c1099f653478246bac0c54f78f412f20213e388b565372cda0a03662d7466a3",
+      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/downloader.zip",
+      "sha256": "6c93becb4fe18f50ccee63067bf4d1d84f288c08f39411f29ff5c7b73d68a826",
       "ui_slots": {
         "sidebar": {
           "label": "URL Downloader",
@@ -206,7 +206,7 @@
       "restart_on_uninstall": "never"
     },
     {
-      "schema_version": "studioos.module.v1",
+      "schema_version": "fstudio.module.v1",
       "id": "subtitles",
       "name": "Subtitle Studio",
       "version": "3.0.0",
@@ -218,8 +218,8 @@
       "order": 50,
       "requires_gpu": false,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/subtitles.zip",
-      "sha256": "432e2e259583f22d8c7e9a71676b974215cd4c2665adac092cea4865a98864fe",
+      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/subtitles.zip",
+      "sha256": "2742426f046de7a4973cdf82d00d354965e5dc891e9c5864fa011f9e77fa2886",
       "ui_slots": {
         "sidebar": {
           "label": "Subtitle Studio",
@@ -292,7 +292,7 @@
       "restart_on_uninstall": "if_loaded_native"
     },
     {
-      "schema_version": "studioos.module.v1",
+      "schema_version": "fstudio.module.v1",
       "id": "voice",
       "name": "Voice Studio",
       "version": "1.0.0",
@@ -304,8 +304,8 @@
       "order": 60,
       "requires_gpu": true,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/voice.zip",
-      "sha256": "e762a8f15c58fb7f82d365102e4fbdc01f0eecdae75d39a5476c49e201ece221",
+      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/voice.zip",
+      "sha256": "0289c21f560666cffb3a9a34e1001443e51b74c6e9e07ca515d5f2493436926c",
       "ui_slots": {
         "sidebar": {
           "label": "Voice Studio",
@@ -346,7 +346,7 @@
       "restart_on_uninstall": "if_loaded_native"
     },
     {
-      "schema_version": "studioos.module.v1",
+      "schema_version": "fstudio.module.v1",
       "id": "ai_chat",
       "name": "AI Script Agent",
       "version": "1.0.0",
@@ -358,8 +358,8 @@
       "order": 70,
       "requires_gpu": false,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/ai_chat.zip",
-      "sha256": "240ec66fa064213d2bff1212c8720dc5694439a6aad0f260fedaf11cb34425c6",
+      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/ai_chat.zip",
+      "sha256": "2a5c76342b6ec3317561332181979914a420e2504d5db0d72e08d474612ca0ce",
       "ui_slots": {
         "sidebar": {
           "label": "AI Script Agent",

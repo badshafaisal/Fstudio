@@ -18,7 +18,7 @@ from .schemas import CreateDirectoryRequest, UpdatePreferencesRequest
 
 
 def _verify_writable_directory(target: Path) -> None:
-    probe = target / ".studioos_write_probe"
+    probe = target / ".fstudio_write_probe"
     try:
         probe.write_text("ok", encoding="utf-8")
         probe.unlink(missing_ok=True)
@@ -127,7 +127,7 @@ def _get_quick_roots() -> list[dict]:
         seen.add(resolved)
         roots.append({"label": label, "path": resolved})
 
-    add_root("Beside StudioOS", ROOT_DIR.parent)
+    add_root("Beside Fstudio", ROOT_DIR.parent)
     home = Path.home()
     if home.is_dir():
         add_root("Home", home)

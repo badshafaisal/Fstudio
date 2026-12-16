@@ -1,7 +1,7 @@
 @echo off
 setlocal
 
-:: Detect StudioOS root folder dynamically (no hardcoded paths)
+:: Detect Fstudio root folder dynamically (no hardcoded paths)
 set "ROOT_DIR=%~dp0"
 if "%ROOT_DIR:~-1%"=="\" set "ROOT_DIR=%ROOT_DIR:~0,-1%"
 set "NODE_VERSION=v22.14.0"
@@ -32,7 +32,7 @@ if not exist "%UV_BIN%" (
     if errorlevel 1 goto fail
 )
 
-:: Keep all downloaded Python binaries and caches inside StudioOS\
+:: Keep all downloaded Python binaries and caches inside Fstudio\
 set "UV_CACHE_DIR=%ROOT_DIR%\cache\uv"
 set "UV_PYTHON_INSTALL_DIR=%ROOT_DIR%\runtime\python"
 set "TMP=%ROOT_DIR%\cache\tmp"
@@ -101,11 +101,11 @@ if exist "%ROOT_DIR%\frontend\package.json" (
     popd
 )
 
-echo StudioOS setup complete!
+echo Fstudio setup complete!
 if "%NO_PAUSE%"=="0" pause
 exit /b 0
 
 :fail
-echo ERROR: StudioOS setup failed. See the output above for details.
+echo ERROR: Fstudio setup failed. See the output above for details.
 if "%NO_PAUSE%"=="0" pause
 exit /b 1

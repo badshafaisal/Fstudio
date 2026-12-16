@@ -24,7 +24,7 @@ export default function StorageTab({
       {/* Top Drive Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         <Card className="p-3 space-y-0.5">
-          <p className="text-[10px] uppercase tracking-wider text-ink-muted">StudioOS Footprint</p>
+          <p className="text-[10px] uppercase tracking-wider text-ink-muted">Fstudio Footprint</p>
           <p className="text-base font-semibold font-mono text-ink">
             {formatBytes(storageData.total_studio_bytes)}
           </p>
@@ -117,7 +117,7 @@ export default function StorageTab({
 
       <div className="flex items-center justify-end gap-2 pt-1">
         <Button size="xs" variant="ghost" icon={FolderOpen} onClick={() => onOpenFolder('root')}>
-          Open StudioOS Root Folder
+          Open Fstudio Root Folder
         </Button>
       </div>
     </div>

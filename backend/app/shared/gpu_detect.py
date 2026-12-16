@@ -37,7 +37,7 @@ def probe_nvidia_gpu() -> dict:
         return {
             "eligible": False,
             "reason": "cpu_mode",
-            "message": "StudioOS is running in CPU mode. Launch with run_gpu on an NVIDIA GPU PC to use Chatterbox Voice Studio.",
+            "message": "Fstudio is running in CPU mode. Launch with run_gpu on an NVIDIA GPU PC to use Chatterbox Voice Studio.",
             "gpu_name": "",
             "vram_mb": 0,
             "vram_used_mb": 0,

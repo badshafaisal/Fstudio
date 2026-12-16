@@ -67,12 +67,12 @@ export default function App() {
 
   const [tree, setTree] = useState([])
   const [treeLoaded, setTreeLoaded] = useState(false)
-  const [projectsRoot, setProjectsRoot] = useState({ name: 'StudioOS_Projects', path: '' })
+  const [projectsRoot, setProjectsRoot] = useState({ name: 'Fstudio_Projects', path: '' })
   const [activeProjectPath, setActiveProjectPath] = useState(initialProject)
   const [activeFolder, setActiveFolder] = useState(() => {
     if (!initialProject) return ''
     try {
-      const saved = sessionStorage.getItem(`studioos:folder:${initialProject}`)
+      const saved = sessionStorage.getItem(`fstudio:folder:${initialProject}`)
       if (saved && (saved === initialProject || saved.startsWith(`${initialProject}/`))) {
         return saved
       }
@@ -93,7 +93,7 @@ export default function App() {
 
   const [rightDrawerOpen, setRightDrawerOpen] = useState(() => {
     try {
-      return localStorage.getItem('studioos:right-drawer-open:v1') === '1'
+      return localStorage.getItem('fstudio:right-drawer-open:v1') === '1'
     } catch {
       return false
     }
@@ -102,7 +102,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('studioos:right-drawer-open:v1', rightDrawerOpen ? '1' : '0')
+      localStorage.setItem('fstudio:right-drawer-open:v1', rightDrawerOpen ? '1' : '0')
     } catch {
       // Ignore
     }
@@ -210,7 +210,7 @@ export default function App() {
         const data = await res.json()
         setTree(data.items || [])
         setProjectsRoot({
-          name: data.root_name || 'StudioOS_Projects',
+          name: data.root_name || 'Fstudio_Projects',
           path: data.root || '',
         })
         setTreeLoaded(true)
@@ -241,12 +241,12 @@ export default function App() {
     if (!activeProjectPath) return
     try {
       if (activeFolder) {
-        sessionStorage.setItem(`studioos:folder:${activeProjectPath}`, activeFolder)
+        sessionStorage.setItem(`fstudio:folder:${activeProjectPath}`, activeFolder)
       }
       if (selectedFile?.path && selectedFile.source !== 'inbox') {
-        sessionStorage.setItem(`studioos:file:${activeProjectPath}`, selectedFile.path)
+        sessionStorage.setItem(`fstudio:file:${activeProjectPath}`, selectedFile.path)
       } else if (restoredFileRef.current && !selectedFile) {
-        sessionStorage.removeItem(`studioos:file:${activeProjectPath}`)
+        sessionStorage.removeItem(`fstudio:file:${activeProjectPath}`)
       }
     } catch {
       // Ignore
@@ -257,7 +257,7 @@ export default function App() {
     if (!treeLoaded || !currentProject || restoredFileRef.current) return
     restoredFileRef.current = true
     try {
-      const savedFilePath = sessionStorage.getItem(`studioos:file:${currentProject.path}`)
+      const savedFilePath = sessionStorage.getItem(`fstudio:file:${currentProject.path}`)
       if (savedFilePath) {
         const match = findFileInNodes(currentProject.children, savedFilePath)
         if (match) setSelectedFile(match)
@@ -324,7 +324,7 @@ export default function App() {
         setUpdateDialog({
           kind: 'done',
           title: 'Update Done',
-          message: `StudioOS has been updated successfully.${syncedText}`,
+          message: `Fstudio has been updated successfully.${syncedText}`,
         })
       } else {
         setUpdateDialog({

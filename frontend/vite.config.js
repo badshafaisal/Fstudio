@@ -11,7 +11,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      '@studioos/sdk': path.resolve(__dirname, 'src/sdk/index.js'),
+      '@fstudio/sdk': path.resolve(__dirname, 'src/sdk/index.js'),
       '@modules': path.resolve(__dirname, '../modules'),
       react: nm('react'),
       'react-dom': nm('react-dom'),

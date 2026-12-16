@@ -111,7 +111,7 @@ export default function StudioManagerModal({ open, onClose, onModulesChanged, on
           <div className="px-4 pt-3 shrink-0">
             <Alert tone="warning" compact>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span>Restart StudioOS to finish cleaning up locked module files.</span>
+                <span>Restart Fstudio to finish cleaning up locked module files.</span>
                 <Button
                   size="xs"
                   variant="warning"

@@ -10,7 +10,7 @@ export default function StatusBar({
   const folderCount = (currentProject?.children || []).filter((c) => c.type === 'folder').length
   const targetLabel = currentProject
     ? activeFolder || currentProject.name
-    : projectsRoot?.path || projectsRoot?.name || 'StudioOS_Projects'
+    : projectsRoot?.path || projectsRoot?.name || 'Fstudio_Projects'
 
   return (
     <footer

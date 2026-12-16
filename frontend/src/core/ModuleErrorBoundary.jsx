@@ -46,7 +46,7 @@ export default class ModuleErrorBoundary extends Component {
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-ink">{moduleName} encountered an error</div>
             <p className="text-[11px] text-ink-muted mt-0.5 break-words">
-              {this.state.error.message || 'Unexpected runtime failure.'} Other StudioOS tools remain safe.
+              {this.state.error.message || 'Unexpected runtime failure.'} Other Fstudio tools remain safe.
             </p>
           </div>
         </div>

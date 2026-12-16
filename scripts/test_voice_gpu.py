@@ -52,7 +52,7 @@ def main() -> int:
     TMP_DIR.mkdir(parents=True, exist_ok=True)
 
     print("=" * 64)
-    print("StudioOS — Chatterbox Main (500M) NVIDIA GPU Verification")
+    print("Fstudio — Chatterbox Main (500M) NVIDIA GPU Verification")
     print("=" * 64)
     print(f"Python       : {sys.executable}")
     print(f"HF Cache     : {HF_DIR}")
@@ -83,7 +83,7 @@ def main() -> int:
         )
         print(f"Model Cache  : READY offline ({time.time() - t0:.2f}s) -> {local_dir}")
     except Exception as exc:
-        print(f"NOT CACHED YET: Open Voice Studio in StudioOS and click 'Download Main Model' ({exc})")
+        print(f"NOT CACHED YET: Open Voice Studio in Fstudio and click 'Download Main Model' ({exc})")
         return 1
 
     print("\n[1/2] Loading Chatterbox Main (500M) onto NVIDIA GPU...")
@@ -95,7 +95,7 @@ def main() -> int:
     print(f"      nvidia-smi now: {query_nvidia_smi()}")
 
     sample_text = (
-        "Hello! StudioOS Chatterbox Main is running directly on your NVIDIA GPU with natural studio pacing."
+        "Hello! Fstudio Chatterbox Main is running directly on your NVIDIA GPU with natural studio pacing."
     )
     print("\n[2/2] Synthesizing test sentence on GPU...")
     print(f'      Text: "{sample_text}"')

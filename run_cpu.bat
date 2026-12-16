@@ -14,7 +14,7 @@ if "%NEED_INSTALL%"=="1" (
     echo Runtime components missing. Running install.bat --cpu first...
     call "%ROOT_DIR%\install.bat" --cpu --no-pause
     if errorlevel 1 (
-        echo Setup failed. Cannot launch StudioOS.
+        echo Setup failed. Cannot launch Fstudio.
         pause
         exit /b 1
     )

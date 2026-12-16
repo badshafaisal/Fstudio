@@ -188,7 +188,7 @@ def _download_direct_url(job_id: str, url: str, dest_dir: Path, proxy: str) -> N
     if proxy:
         handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
     opener = urllib.request.build_opener(*handlers)
-    req = urllib.request.Request(url, headers={"User-Agent": "StudioOS/0.3"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Fstudio/0.3"})
 
     try:
         job_queue.update(job_id, percent=5.0, detail=f"Downloading {filename}...")

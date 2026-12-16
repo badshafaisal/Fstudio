@@ -26,7 +26,7 @@ async def lifespan(_app: FastAPI):
 
 
 def create_app(enabled_features: list[str] | None = None) -> FastAPI:
-    application = FastAPI(title="StudioOS API", version=settings.core_version, lifespan=lifespan)
+    application = FastAPI(title="Fstudio API", version=settings.core_version, lifespan=lifespan)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],

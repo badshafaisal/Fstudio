@@ -100,7 +100,7 @@ def resolve_device(requested: str | None, env: dict[str, str]) -> str:
 
 
 def build_runtime_env(requested_device: str | None) -> tuple[dict[str, str], str]:
-    """Build portable environment variables with all caches confined inside StudioOS."""
+    """Build portable environment variables with all caches confined inside Fstudio."""
     env = os.environ.copy()
     load_env_file(env)
 
@@ -220,7 +220,7 @@ def _terminate_process(proc: subprocess.Popen) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="StudioOS cross-platform launcher")
+    parser = argparse.ArgumentParser(description="Fstudio cross-platform launcher")
     parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default=None)
     parser.add_argument("--check", action="store_true", help="Verify environment without starting servers")
     parser.add_argument(
@@ -245,7 +245,7 @@ def main() -> int:
             else ROOT_DIR / "runtime" / "venv-tts" / "bin" / "python"
         )
         if not tts_py.is_file():
-            print("Voice Engine is not installed yet. Open Voice Studio in StudioOS and click 'Auto-Install Engine (GPU)'.")
+            print("Voice Engine is not installed yet. Open Voice Studio in Fstudio and click 'Auto-Install Engine (GPU)'.")
             return 1
         res = subprocess.run(
             [str(tts_py), str(ROOT_DIR / "scripts" / "test_voice_gpu.py")],
@@ -280,7 +280,7 @@ def main() -> int:
     run_pending_cleanup()
 
     def _spawn_backend() -> subprocess.Popen:
-        print(f"Starting StudioOS Backend ({device.upper()}) at http://{host}:{backend_port} ...")
+        print(f"Starting Fstudio Backend ({device.upper()}) at http://{host}:{backend_port} ...")
         return subprocess.Popen(
             [
                 sys.executable,
@@ -306,7 +306,7 @@ def main() -> int:
     frontend_proc: subprocess.Popen | None = None
     npm_bin = shutil.which("npm.cmd", path=env.get("PATH")) or shutil.which("npm", path=env.get("PATH"))
     if (frontend_dir / "package.json").is_file() and npm_bin:
-        print(f"Starting StudioOS Frontend at http://{host}:{frontend_port} ...")
+        print(f"Starting Fstudio Frontend at http://{host}:{frontend_port} ...")
         frontend_proc = subprocess.Popen(
             [npm_bin, "run", "dev", "--", "--port", frontend_port, "--host", host],
             cwd=str(frontend_dir),

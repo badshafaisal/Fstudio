@@ -1,8 +1,8 @@
-# StudioOS
+# Fstudio
 
 A self-contained, ComfyUI-style portable local video production studio for **Linux** and **Windows**.
 
-Everything—source code, portable runtimes, model caches, project media, and SQLite database—lives inside a single `StudioOS/` folder. **Zero Docker, zero global tool installs, zero cache pollution outside this folder.**
+Everything—source code, portable runtimes, model caches, project media, and SQLite database—lives inside a single `Fstudio/` folder. **Zero Docker, zero global tool installs, zero cache pollution outside this folder.**
 
 ---
 
@@ -10,8 +10,8 @@ Everything—source code, portable runtimes, model caches, project media, and SQ
 
 ### 1. Clone from GitHub
 ```bash
-git clone https://github.com/badshafaisal/StudioOS.git StudioOS
-cd StudioOS
+git clone https://github.com/badshafaisal/Fstudio.git Fstudio
+cd Fstudio
 ```
 
 ### 2. 1-Click Run (Auto-Installs Everything on First Launch)
@@ -64,7 +64,7 @@ run_cpu.bat --check
 
 User data and local runtimes (`projects/`, `data/`, `runtime/`, `cache/`, `.env`) are excluded via `.gitignore`.
 
-Clicking **Update** in the StudioOS header:
+Clicking **Update** in the Fstudio header:
 1. Runs `git pull --ff-only` to fetch new code from GitHub.
 2. Automatically syncs Python dependencies via portable `uv` if `backend/requirements*.txt` changed.
 3. Automatically syncs frontend dependencies via portable `npm` if `frontend/package*.json` changed.
@@ -75,7 +75,7 @@ Clicking **Update** in the StudioOS header:
 ## Directory Layout
 
 ```text
-StudioOS/
+Fstudio/
 ├── backend/
 │   ├── core/            # Dynamic config (ROOT_DIR), SQLite WAL + migrations
 │   ├── features/        # Auto-discovered FastAPI plugin routers

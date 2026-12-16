@@ -171,7 +171,7 @@ def apply_git_update() -> dict:
 
     inside = _run_git(["rev-parse", "--is-inside-work-tree"], timeout=10)
     if inside.returncode != 0 or inside.stdout.strip().lower() != "true":
-        raise HTTPException(status_code=400, detail="This StudioOS folder is not a Git repository.")
+        raise HTTPException(status_code=400, detail="This Fstudio folder is not a Git repository.")
 
     head_res = _run_git(["rev-parse", "HEAD"], timeout=10)
     if head_res.returncode != 0:

@@ -195,7 +195,7 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
                     type="text"
                     value={projectsInput}
                     onChange={(e) => setProjectsInput(e.target.value)}
-                    placeholder="../StudioOS_Projects or any folder path"
+                    placeholder="../Fstudio_Projects or any folder path"
                     className="flex-1 min-w-0"
                   />
                   <Button
@@ -220,11 +220,11 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] text-ink-muted">Presets:</span>
-                  <Button variant="subtle" size="xs" onClick={() => setProjectsInput('../StudioOS_Projects')}>
-                    Beside StudioOS (Default)
+                  <Button variant="subtle" size="xs" onClick={() => setProjectsInput('../Fstudio_Projects')}>
+                    Beside Fstudio (Default)
                   </Button>
                   <Button variant="subtle" size="xs" onClick={() => setProjectsInput('./projects')}>
-                    Inside StudioOS
+                    Inside Fstudio
                   </Button>
                 </div>
               </div>

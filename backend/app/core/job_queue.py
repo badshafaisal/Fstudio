@@ -28,7 +28,7 @@ def terminate_subprocess(proc: subprocess.Popen | None) -> None:
 class JobQueue:
     """Shared background ThreadPoolExecutor + live progress/cancellation registry."""
 
-    def __init__(self, max_workers: int = 2, prefix: str = "studioos-job") -> None:
+    def __init__(self, max_workers: int = 2, prefix: str = "fstudio-job") -> None:
         self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix=prefix)
         self._lock = threading.Lock()
         self._jobs: dict[str, dict[str, Any]] = {}
@@ -128,4 +128,4 @@ class JobQueue:
         return removed
 
 
-job_queue = JobQueue(max_workers=2, prefix="studioos-worker")
+job_queue = JobQueue(max_workers=2, prefix="fstudio-worker")

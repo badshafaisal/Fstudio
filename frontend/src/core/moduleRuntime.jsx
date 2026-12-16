@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { API_URL, apiFetch } from '../api/client'
 import '../sdk/index.js'
 
-// Vite discovers all optional tool bundles dropped into StudioOS/modules/<id>/frontend/index.{js,jsx}.
+// Vite discovers all optional tool bundles dropped into Fstudio/modules/<id>/frontend/index.{js,jsx}.
 // Missing or deleted folders are simply absent from this map with zero build/runtime errors.
 const DEV_MODULE_GLOB = import.meta.glob('../../../modules/*/frontend/index.{js,jsx}')
 

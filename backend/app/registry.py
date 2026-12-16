@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from backend.app.core.config import settings
 from backend.app.core.database import get_connection, get_db_path
 
-# Always-present StudioOS Core vertical slices
+# Always-present Fstudio Core vertical slices
 CORE_FEATURES: list[str] = [
     "system",
     "settings",
@@ -29,7 +29,7 @@ MOUNTED_MODULES: dict[str, dict[str, Any]] = {}
 FAILED_MODULES: dict[str, str] = {}
 
 _MODULE_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
-_NAMESPACE_ROOT = "studioos_modules"
+_NAMESPACE_ROOT = "fstudio_modules"
 
 
 def _ensure_namespace_package(name: str, path: Path | None = None) -> types.ModuleType:
@@ -125,7 +125,7 @@ def _sync_loaded_features_list() -> None:
 
 
 def mount_module(app: FastAPI, mod_dir: Path, *, call_startup: bool = False) -> dict[str, Any]:
-    """Dynamically load and mount a self-contained module from ./modules/<id>/ under studioos_modules.<id>.*."""
+    """Dynamically load and mount a self-contained module from ./modules/<id>/ under fstudio_modules.<id>.*."""
     mod_dir = mod_dir.resolve()
     manifest = load_module_manifest(mod_dir)
     mod_id = str(manifest["id"])

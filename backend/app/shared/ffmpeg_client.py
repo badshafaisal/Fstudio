@@ -24,7 +24,7 @@ def _get_preview_lock(key: str) -> threading.Lock:
 
 
 def get_portable_env() -> dict[str, str]:
-    """Build subprocess environment confined strictly to StudioOS portable runtimes & caches."""
+    """Build subprocess environment confined strictly to Fstudio portable runtimes & caches."""
     env = os.environ.copy()
     tmp_dir = settings.resolved_cache_dir / "tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)

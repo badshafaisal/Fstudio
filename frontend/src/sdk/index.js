@@ -19,7 +19,7 @@ const sdkBundle = {
 }
 
 if (typeof window !== 'undefined') {
-  window.__STUDIOOS_SDK__ = sdkBundle
+  window.__FSTUDIO_SDK__ = sdkBundle
 }
 
 export default sdkBundle
