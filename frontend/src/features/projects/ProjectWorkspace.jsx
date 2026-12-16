@@ -6,8 +6,8 @@ import ToolDropDeck from '../tools/ToolDropDeck.jsx'
 import FloatingPreviewModal from '../editor/FloatingPreviewModal.jsx'
 import MediaGallery from './MediaGallery.jsx'
 
-const HEIGHT_STORAGE_KEY = 'studioos:tool-pane-heights:v1'
-const DRAWER_WIDTH_STORAGE_KEY = 'studioos:right-drawer-width:v1'
+const HEIGHT_STORAGE_KEY = 'fstudio:tool-pane-heights:v1'
+const DRAWER_WIDTH_STORAGE_KEY = 'fstudio:right-drawer-width:v1'
 const MIN_TOOL_HEIGHT = 96
 const MIN_DRAWER_WIDTH = 280
 const DEFAULT_DRAWER_WIDTH = 380

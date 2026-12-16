@@ -183,7 +183,7 @@ export default function ProjectHub({
             <h1 className="text-lg font-semibold text-ink tracking-tight">Projects</h1>
             <div className="flex items-center gap-2 text-xs text-ink-muted min-w-0">
               <span className="truncate font-mono" title={projectsRoot?.path || ''}>
-                {projectsRoot?.path || projectsRoot?.name || 'StudioOS_Projects'}
+                {projectsRoot?.path || projectsRoot?.name || 'Fstudio_Projects'}
               </span>
               <button
                 type="button"
@@ -354,7 +354,7 @@ export default function ProjectHub({
               className="w-full"
             />
             <p className="text-[11px] text-ink-muted truncate">
-              Will be created inside {projectsRoot?.name || 'StudioOS_Projects'}/
+              Will be created inside {projectsRoot?.name || 'Fstudio_Projects'}/
             </p>
           </div>
 

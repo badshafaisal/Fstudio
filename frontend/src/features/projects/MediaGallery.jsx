@@ -266,7 +266,7 @@ export default function MediaGallery({
   }
 
   const handleItemDragStart = (e, item) => {
-    e.dataTransfer.setData('application/x-studioos-file', JSON.stringify(item))
+    e.dataTransfer.setData('application/x-fstudio-file', JSON.stringify(item))
     e.dataTransfer.effectAllowed = 'copyMove'
     setDraggingPath(item.path)
     attachMiniDragGhost(e, item)
@@ -287,7 +287,7 @@ export default function MediaGallery({
       return
     }
 
-    const raw = e.dataTransfer.getData('application/x-studioos-file')
+    const raw = e.dataTransfer.getData('application/x-fstudio-file')
     if (!raw) return
     try {
       const dragged = JSON.parse(raw)
