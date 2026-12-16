@@ -207,10 +207,15 @@ def apply_git_update() -> dict:
 
     dirty_res = _run_git(["status", "--porcelain", "--untracked-files=no"], timeout=10)
     if dirty_res.returncode == 0 and dirty_res.stdout.strip():
-        raise HTTPException(
-            status_code=409,
-            detail="Local Core files have uncommitted edits. Commit, stash, or revert them before updating to avoid conflicts.",
-        )
+        dirty_files = [ln[3:].strip().strip('"') for ln in dirty_res.stdout.splitlines() if len(ln) > 3]
+        if dirty_files == ["frontend/package-lock.json"]:
+            _run_git(["checkout", "--", "frontend/package-lock.json"], timeout=10)
+        else:
+            preview = ", ".join(dirty_files[:5]) + (f" (+{len(dirty_files) - 5} more)" if len(dirty_files) > 5 else "")
+            raise HTTPException(
+                status_code=409,
+                detail=f"Local Core files have uncommitted edits ({preview}). Commit, stash, or revert them before updating.",
+            )
 
     branch_res = _run_git(["symbolic-ref", "--short", "HEAD"], timeout=10)
     branch = branch_res.stdout.strip() if branch_res.returncode == 0 else ""
@@ -295,7 +300,7 @@ def apply_git_update() -> dict:
         if not npm_bin.is_file():
             raise HTTPException(status_code=500, detail="Portable npm binary not found in runtime/node.")
         res = subprocess.run(
-            [str(npm_bin), "--prefix", str(ROOT_DIR / "frontend"), "install"],
+            [str(npm_bin), "--prefix", str(ROOT_DIR / "frontend"), "install", "--no-audit", "--no-fund"],
             cwd=str(ROOT_DIR),
             env=tool_env,
             capture_output=True,
@@ -304,6 +309,8 @@ def apply_git_update() -> dict:
         )
         if res.returncode != 0:
             raise HTTPException(status_code=500, detail=f"Failed to sync frontend packages: {(res.stderr or res.stdout).strip()}")
+        # Keep tracked lockfile clean so npm rewrites never block future in-app updates
+        _run_git(["checkout", "--", "frontend/package-lock.json"], timeout=10)
         synced.append("frontend/package.json")
 
     backend_changed = any(f.startswith(("backend/", "scripts/")) for f in changed_files)
