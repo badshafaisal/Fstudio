@@ -296,7 +296,7 @@
       "schema_version": "fstudio.module.v1",
       "id": "voice",
       "name": "Voice Studio",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "category": "AI & Audio",
       "tagline": "Chatterbox AI voice generation & cloning (GPU)",
       "description": "Local Chatterbox Main 500M TTS with zero-shot voice cloning, smart sentence chunking, inline [pause Xs] timing, and pitch-preserving speed control.",
@@ -306,7 +306,7 @@
       "requires_gpu": true,
       "min_core_version": "0.3.0",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/voice.zip",
-      "sha256": "b3b4e3edd97b67a66f2947a177ec02f7004f60456b1ed8c0082513a9d34e210b",
+      "sha256": "3dda925065966b5545776b7d7118d739be7dae5834640fe32ab52804369681f7",
       "ui_slots": {
         "sidebar": {
           "label": "Voice Studio",
@@ -345,7 +345,8 @@
         }
       ],
       "db_tables": [],
-      "restart_on_uninstall": "if_loaded_native"
+      "restart_on_uninstall": "if_loaded_native",
+      "changelog": "Load from script now uses Core rawFileUrl so it works even without Script Editor installed."
     },
     {
       "schema_version": "fstudio.module.v1",
