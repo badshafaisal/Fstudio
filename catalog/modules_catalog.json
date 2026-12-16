@@ -210,7 +210,7 @@
       "schema_version": "fstudio.module.v1",
       "id": "subtitles",
       "name": "Subtitle Studio",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "category": "AI & Captions",
       "tagline": "Whisper AI -> .srt & transparent Alpha .mov",
       "description": "Word-level transcription, extensible v3 motion/glow/gradient/3D presets, standalone hooks, per-line positioning, selective range export, and Straight-Alpha .mov.",
@@ -220,7 +220,7 @@
       "requires_gpu": false,
       "min_core_version": "0.3.0",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/subtitles.zip",
-      "sha256": "4ea0f67e34cf91bc5909c28bfca9b81f64e5fab99d09935bc8ab47233f1ad26c",
+      "sha256": "5915dd8f1485b0d382f778ed01a5beacc09503db6a1c42e216a5cfff489108d8",
       "ui_slots": {
         "sidebar": {
           "label": "Subtitle Studio",
@@ -260,7 +260,7 @@
         "npm_packages": []
       },
       "size_estimates_mb": {
-        "code": 0.1,
+        "code": 0.12,
         "python_deps": 185,
         "default_model": 465
       },
@@ -288,9 +288,11 @@
         }
       ],
       "db_tables": [
-        "subtitle_presets"
+        "subtitle_presets",
+        "subtitle_preset_revisions"
       ],
-      "restart_on_uninstall": "if_loaded_native"
+      "restart_on_uninstall": "if_loaded_native",
+      "changelog": "Unified single-source preview stage across Subtitle Studio, Style Editor modal, and Preset Bar; VS Code-style JSON editor with syntax highlighting, line numbers, live validation, and rich toolbar; 1:1 exact empty-value sync between JSON and Customize UI; blank Create New template; and upgraded SQLite preset schema with versioned migrations, UUIDs, checksums, favorites, and revision history."
     },
     {
       "schema_version": "fstudio.module.v1",

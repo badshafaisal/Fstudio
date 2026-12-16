@@ -1,44 +1,62 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FolderOpen, Maximize2, X } from 'lucide-react'
 import { useModuleRegistry } from '../../core/moduleRuntime.jsx'
 import ModuleSlot from '../../core/ModuleSlot.jsx'
-import { ResizeHandle } from '../../components/ui'
+import { IconButton, ResizeHandle } from '../../components/ui'
 import ToolDropDeck from '../tools/ToolDropDeck.jsx'
 import FloatingPreviewModal from '../editor/FloatingPreviewModal.jsx'
 import MediaGallery from './MediaGallery.jsx'
 
-const HEIGHT_STORAGE_KEY = 'fstudio:tool-pane-heights:v1'
-const DRAWER_WIDTH_STORAGE_KEY = 'fstudio:right-drawer-width:v1'
-const MIN_TOOL_HEIGHT = 96
-const MIN_DRAWER_WIDTH = 280
-const DEFAULT_DRAWER_WIDTH = 380
+const MEDIA_WIDTH_KEY = 'fstudio:media-drawer-width:v1'
+const AI_WIDTH_KEY = 'fstudio:right-drawer-width:v1'
+const MIN_MAIN_WIDTH = 340
+const MIN_MEDIA_WIDTH = 260
+const DEFAULT_MEDIA_WIDTH = 380
+const MIN_AI_WIDTH = 280
+const DEFAULT_AI_WIDTH = 380
 
-function loadSavedHeights() {
+function loadWidth(key, min, fallback) {
   try {
-    const raw = localStorage.getItem(HEIGHT_STORAGE_KEY)
-    const parsed = raw ? JSON.parse(raw) : {}
-    return parsed && typeof parsed === 'object' ? parsed : {}
+    const parsed = Number(localStorage.getItem(key))
+    return Number.isFinite(parsed) && parsed >= min ? parsed : fallback
   } catch {
-    return {}
+    return fallback
   }
 }
 
-function loadSavedDrawerWidth() {
+function saveWidth(key, value) {
   try {
-    const raw = localStorage.getItem(DRAWER_WIDTH_STORAGE_KEY)
-    const parsed = raw ? Number(raw) : NaN
-    return Number.isFinite(parsed) && parsed >= MIN_DRAWER_WIDTH ? parsed : DEFAULT_DRAWER_WIDTH
+    localStorage.setItem(key, String(Math.round(value)))
   } catch {
-    return DEFAULT_DRAWER_WIDTH
+    // Ignore storage quota errors
   }
 }
 
-function getDefaultToolHeight(mod, workspaceHeight) {
-  const ratio = Number(mod?.ui_slots?.default_height_ratio || 0)
-  if (ratio > 0) {
-    const basis = workspaceHeight > 0 ? Math.round(workspaceHeight * ratio) : 380
-    return Math.max(260, Math.min(540, basis))
-  }
-  return null
+function useResizableWidth(storageKey, minWidth, defaultWidth) {
+  const [width, setWidth] = useState(() => loadWidth(storageKey, minWidth, defaultWidth))
+  const widthRef = useRef(width)
+  const paneRef = useRef(null)
+
+  const onStart = useCallback(
+    (fallback) => {
+      const measured = paneRef.current?.getBoundingClientRect().width || fallback
+      widthRef.current = measured
+      return measured
+    },
+    []
+  )
+  const onResize = useCallback((nextW) => {
+    widthRef.current = nextW
+    setWidth(nextW)
+  }, [])
+  const onEnd = useCallback(() => saveWidth(storageKey, widthRef.current), [storageKey])
+  const onReset = useCallback(() => {
+    widthRef.current = defaultWidth
+    setWidth(defaultWidth)
+    saveWidth(storageKey, defaultWidth)
+  }, [storageKey, defaultWidth])
+
+  return { width, paneRef, onStart, onResize, onEnd, onReset }
 }
 
 export default function ProjectWorkspace({
@@ -51,6 +69,8 @@ export default function ProjectWorkspace({
   setSelectedFile,
   activeTool,
   onSelectTool,
+  mediaDrawerOpen = false,
+  onCloseMediaDrawer,
   rightDrawerOpen = false,
   onCloseRightDrawer,
   settingsVersion = 0,
@@ -65,204 +85,164 @@ export default function ProjectWorkspace({
   const { getModule, rightDrawerModule } = useModuleRegistry()
   const activeMod = activeTool && activeTool !== 'media_bin' ? getModule(activeTool) : null
   const hasActiveTool = Boolean(activeMod?.ui_slots?.deck)
+  const showMediaDrawer = Boolean(hasActiveTool && mediaDrawerOpen)
   const showRightDrawer = Boolean(rightDrawerOpen && rightDrawerModule?.ui_slots?.right_drawer)
 
   const splitRowRef = useRef(null)
-  const mainRef = useRef(null)
-  const toolPaneRef = useRef(null)
-  const drawerPaneRef = useRef(null)
+  const [rowWidth, setRowWidth] = useState(0)
 
-  const [workspaceHeight, setWorkspaceHeight] = useState(0)
-  const [splitRowWidth, setSplitRowWidth] = useState(0)
-  const [savedHeights, setSavedHeights] = useState(loadSavedHeights)
-  const [liveHeight, setLiveHeight] = useState(null)
-
-  const [drawerWidth, setDrawerWidth] = useState(loadSavedDrawerWidth)
-  const drawerWidthRef = useRef(drawerWidth)
+  const mediaPane = useResizableWidth(MEDIA_WIDTH_KEY, MIN_MEDIA_WIDTH, DEFAULT_MEDIA_WIDTH)
+  const aiPane = useResizableWidth(AI_WIDTH_KEY, MIN_AI_WIDTH, DEFAULT_AI_WIDTH)
 
   useEffect(() => {
     const rowEl = splitRowRef.current
-    const mainEl = mainRef.current
-    const update = () => {
-      if (rowEl) setSplitRowWidth(rowEl.clientWidth)
-      if (mainEl) setWorkspaceHeight(mainEl.clientHeight)
-    }
+    if (!rowEl) return undefined
+    const update = () => setRowWidth(rowEl.clientWidth)
     update()
     const observer = new ResizeObserver(update)
-    if (rowEl) observer.observe(rowEl)
-    if (mainEl) observer.observe(mainEl)
+    observer.observe(rowEl)
     return () => observer.disconnect()
   }, [])
 
-  useEffect(() => {
-    setLiveHeight(null)
-  }, [activeTool])
+  // Clamp side drawers cleanly so the active tool always retains usable horizontal width
+  const reservedForAi = showRightDrawer ? Math.min(aiPane.width, rowWidth ? Math.round(rowWidth * 0.45) : 480) : 0
+  const maxMediaWidth =
+    rowWidth > 0 ? Math.max(MIN_MEDIA_WIDTH, Math.min(Math.round(rowWidth * 0.62), rowWidth - MIN_MAIN_WIDTH - reservedForAi)) : 680
+  const effectiveMediaWidth = Math.max(MIN_MEDIA_WIDTH, Math.min(maxMediaWidth, mediaPane.width))
 
-  const maxToolHeight =
-    workspaceHeight > 0 ? Math.max(220, Math.round(workspaceHeight * 0.82)) : 680
+  const reservedForMedia = showMediaDrawer ? effectiveMediaWidth : 0
+  const maxAiWidth =
+    rowWidth > 0 ? Math.max(MIN_AI_WIDTH, Math.min(Math.round(rowWidth * 0.58), rowWidth - MIN_MAIN_WIDTH - reservedForMedia)) : 680
+  const effectiveAiWidth = Math.max(MIN_AI_WIDTH, Math.min(maxAiWidth, aiPane.width))
 
-  const defaultHeight = getDefaultToolHeight(activeMod, workspaceHeight)
-  const storedHeight =
-    typeof savedHeights[activeTool] === 'number' ? savedHeights[activeTool] : null
-  const rawHeight = liveHeight ?? storedHeight ?? defaultHeight
-  const effectiveHeight =
-    rawHeight != null ? Math.max(MIN_TOOL_HEIGHT, Math.min(maxToolHeight, rawHeight)) : null
-
-  const persistHeight = useCallback(
-    (heightVal) => {
-      if (!activeTool || activeTool === 'media_bin') return
-      setSavedHeights((prev) => {
-        const next = { ...prev }
-        if (heightVal == null) delete next[activeTool]
-        else next[activeTool] = Math.round(heightVal)
-        try {
-          localStorage.setItem(HEIGHT_STORAGE_KEY, JSON.stringify(next))
-        } catch {
-          // Ignore storage quota errors
-        }
-        return next
-      })
-    },
-    [activeTool]
-  )
-
-  const liveHeightRef = useRef(null)
-  const handleResizeStart = useCallback(() => {
-    const measured = toolPaneRef.current?.getBoundingClientRect().height || effectiveHeight || 220
-    liveHeightRef.current = measured
-    return measured
-  }, [effectiveHeight])
-
-  const handleResize = useCallback((nextH) => {
-    liveHeightRef.current = nextH
-    setLiveHeight(nextH)
-  }, [])
-
-  const handleResizeEnd = useCallback(() => {
-    if (liveHeightRef.current != null) persistHeight(liveHeightRef.current)
-  }, [persistHeight])
-
-  const handleResetHeight = useCallback(() => {
-    liveHeightRef.current = null
-    setLiveHeight(null)
-    persistHeight(null)
-  }, [persistHeight])
-
-  const maxDrawerWidth =
-    splitRowWidth > 0 ? Math.max(320, Math.round(splitRowWidth * 0.58)) : 680
-  const effectiveDrawerWidth = Math.max(MIN_DRAWER_WIDTH, Math.min(maxDrawerWidth, drawerWidth))
-
-  const handleDrawerResizeStart = useCallback(() => {
-    const measured = drawerPaneRef.current?.getBoundingClientRect().width || effectiveDrawerWidth
-    drawerWidthRef.current = measured
-    return measured
-  }, [effectiveDrawerWidth])
-
-  const handleDrawerResize = useCallback((nextW) => {
-    drawerWidthRef.current = nextW
-    setDrawerWidth(nextW)
-  }, [])
-
-  const handleDrawerResizeEnd = useCallback(() => {
-    try {
-      localStorage.setItem(DRAWER_WIDTH_STORAGE_KEY, String(Math.round(drawerWidthRef.current)))
-    } catch {
-      // Ignore
-    }
-  }, [])
-
-  const handleDrawerResetWidth = useCallback(() => {
-    drawerWidthRef.current = DEFAULT_DRAWER_WIDTH
-    setDrawerWidth(DEFAULT_DRAWER_WIDTH)
-    try {
-      localStorage.setItem(DRAWER_WIDTH_STORAGE_KEY, String(DEFAULT_DRAWER_WIDTH))
-    } catch {
-      // Ignore
-    }
-  }, [])
+  const mediaFolderLabel = activeFolder ? activeFolder.split('/').slice(-1)[0] : currentProject?.name || 'Media'
 
   return (
     <div ref={splitRowRef} className="flex-1 flex min-w-0 min-h-0 overflow-hidden">
-      <main ref={mainRef} className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-        {hasActiveTool && (
-          <>
-            <div
-              ref={toolPaneRef}
-              style={
-                effectiveHeight != null
-                  ? { height: `${effectiveHeight}px` }
-                  : { maxHeight: `${maxToolHeight}px` }
-              }
-              className="shrink-0 min-h-0 px-4 lg:px-5 pt-3.5 lg:pt-4 flex flex-col"
-            >
-              <ToolDropDeck
-                activeTool={activeTool}
-                onSelectTool={onSelectTool}
+      {/* Main Full-Height Pane: Active Tool (100% height) OR Full Media Bin */}
+      <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+        {hasActiveTool ? (
+          <div className="flex-1 min-w-0 min-h-0 px-4 lg:px-5 py-3.5 lg:py-4 flex flex-col overflow-hidden">
+            <ToolDropDeck
+              activeTool={activeTool}
+              onSelectTool={onSelectTool}
+              currentProject={currentProject}
+              activeFolder={activeFolder}
+              projects={projects}
+              projectsRootName={projectsRoot?.name}
+              droppedFile={droppedFile}
+              onDropFile={onDropFile}
+              onRefreshProjects={onRefreshProjects}
+              selectedFile={selectedFile}
+              onSelectFile={setSelectedFile}
+              onOpenSettings={onOpenSettings}
+              onOpenManager={onOpenManager}
+              settingsVersion={settingsVersion}
+              onReportJobs={onReportJobs}
+              onNotify={onNotify}
+            />
+          </div>
+        ) : (
+          <div className="flex-1 min-h-0 studio-scroll px-4 lg:px-5 py-4 lg:py-5">
+            <MediaGallery
+              currentProject={currentProject}
+              activeFolder={activeFolder}
+              setActiveFolder={setActiveFolder}
+              selectedFile={selectedFile}
+              setSelectedFile={setSelectedFile}
+              onRefresh={onRefreshProjects}
+              onNotify={onNotify}
+            />
+          </div>
+        )}
+      </main>
+
+      {/* Collapsible, Mouse-Resizable Right-Side Folders / Media Drawer (only when a tool is active) */}
+      {showMediaDrawer && (
+        <>
+          <ResizeHandle
+            orientation="vertical"
+            invertDelta
+            currentSize={effectiveMediaWidth}
+            minSize={MIN_MEDIA_WIDTH}
+            maxSize={maxMediaWidth}
+            onResizeStart={() => mediaPane.onStart(effectiveMediaWidth)}
+            onResize={mediaPane.onResize}
+            onResizeEnd={mediaPane.onEnd}
+            onReset={mediaPane.onReset}
+            label="Resize Folders panel width. Drag horizontally or use arrow keys. Double-click to reset."
+          />
+          <aside
+            ref={mediaPane.paneRef}
+            style={{
+              width: `${effectiveMediaWidth}px`,
+              '--folder-box-w': '114px',
+              '--card-stage-h': '96px',
+              '--card-total-h': '126px',
+            }}
+            className="shrink-0 h-full min-h-0 flex flex-col bg-surface border-l border-line-subtle"
+          >
+            <div className="shrink-0 h-9 px-3 border-b border-line-subtle flex items-center justify-between gap-2 bg-panel">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <FolderOpen className="w-3.5 h-3.5 text-accent shrink-0" />
+                <span className="text-xs font-semibold text-ink shrink-0">Folders</span>
+                <span className="text-[11px] text-ink-muted truncate" title={activeFolder || currentProject?.name}>
+                  · {mediaFolderLabel}
+                </span>
+              </div>
+              <div className="flex items-center gap-0.5 shrink-0">
+                <IconButton
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => onSelectTool('media_bin')}
+                  title="Open full Media Bin"
+                >
+                  <Maximize2 className="w-3 h-3" />
+                </IconButton>
+                <IconButton
+                  variant="ghost"
+                  size="xs"
+                  onClick={onCloseMediaDrawer}
+                  title="Close Folders panel"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </IconButton>
+              </div>
+            </div>
+            <div className="flex-1 min-h-0 studio-scroll p-3">
+              <MediaGallery
+                compact
                 currentProject={currentProject}
                 activeFolder={activeFolder}
-                projects={projects}
-                projectsRootName={projectsRoot?.name}
-                droppedFile={droppedFile}
-                onDropFile={onDropFile}
-                onRefreshProjects={onRefreshProjects}
+                setActiveFolder={setActiveFolder}
                 selectedFile={selectedFile}
-                onSelectFile={setSelectedFile}
-                onOpenSettings={onOpenSettings}
-                onOpenManager={onOpenManager}
-                settingsVersion={settingsVersion}
-                onReportJobs={onReportJobs}
+                setSelectedFile={setSelectedFile}
+                onRefresh={onRefreshProjects}
                 onNotify={onNotify}
               />
             </div>
+          </aside>
+        </>
+      )}
 
-            <ResizeHandle
-              orientation="horizontal"
-              currentSize={effectiveHeight}
-              minSize={MIN_TOOL_HEIGHT}
-              maxSize={maxToolHeight}
-              onResizeStart={handleResizeStart}
-              onResize={handleResize}
-              onResizeEnd={handleResizeEnd}
-              onReset={handleResetHeight}
-              className="px-4 lg:px-5 my-0.5"
-            />
-          </>
-        )}
-
-        <div
-          className={`flex-1 min-h-[120px] studio-scroll px-4 lg:px-5 pb-4 lg:pb-5 ${
-            hasActiveTool ? 'pt-1.5' : 'pt-4 lg:pt-5'
-          }`}
-        >
-          <MediaGallery
-            currentProject={currentProject}
-            activeFolder={activeFolder}
-            setActiveFolder={setActiveFolder}
-            selectedFile={selectedFile}
-            setSelectedFile={setSelectedFile}
-            onRefresh={onRefreshProjects}
-            onNotify={onNotify}
-          />
-        </div>
-      </main>
-
+      {/* Optional Right-Side Module Drawer (e.g. AI Script Agent / Gemini) */}
       {showRightDrawer && (
         <>
           <ResizeHandle
             orientation="vertical"
             invertDelta
-            currentSize={effectiveDrawerWidth}
-            minSize={MIN_DRAWER_WIDTH}
-            maxSize={maxDrawerWidth}
-            onResizeStart={handleDrawerResizeStart}
-            onResize={handleDrawerResize}
-            onResizeEnd={handleDrawerResizeEnd}
-            onReset={handleDrawerResetWidth}
+            currentSize={effectiveAiWidth}
+            minSize={MIN_AI_WIDTH}
+            maxSize={maxAiWidth}
+            onResizeStart={() => aiPane.onStart(effectiveAiWidth)}
+            onResize={aiPane.onResize}
+            onResizeEnd={aiPane.onEnd}
+            onReset={aiPane.onReset}
           />
           <aside
-            ref={drawerPaneRef}
-            style={{ width: `${effectiveDrawerWidth}px` }}
-            className="shrink-0 h-full min-h-0 flex flex-col bg-surface"
+            ref={aiPane.paneRef}
+            style={{ width: `${effectiveAiWidth}px` }}
+            className="shrink-0 h-full min-h-0 flex flex-col bg-surface border-l border-line-subtle"
           >
             <ModuleSlot
               module={rightDrawerModule}

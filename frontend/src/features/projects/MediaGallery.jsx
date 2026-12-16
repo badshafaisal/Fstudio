@@ -70,6 +70,7 @@ function countFolderStats(folder) {
 }
 
 export default function MediaGallery({
+  compact = false,
   currentProject,
   activeFolder,
   setActiveFolder,
@@ -337,7 +338,7 @@ export default function MediaGallery({
           uploadFileList(e.dataTransfer.files, currentNode.path)
         }
       }}
-      className={`space-y-4 rounded-[var(--radius-md)] transition-all ${
+      className={`${compact ? 'space-y-3' : 'space-y-4'} rounded-[var(--radius-md)] transition-all ${
         externalDropHover ? 'studio-drop-active border p-2.5' : ''
       }`}
     >
@@ -395,7 +396,7 @@ export default function MediaGallery({
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex flex-wrap items-center gap-1 shrink-0">
           <Button
             variant="subtle"
             size="xs"
@@ -507,12 +508,12 @@ export default function MediaGallery({
             <h3 className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
               Media ({files.length})
             </h3>
-            {showingNested && files.length > 0 && (
+            {!compact && showingNested && files.length > 0 && (
               <span className="text-[10px] text-ink-muted/80">· including subfolders</span>
             )}
           </div>
 
-          <PillTabs segmented options={FILTERS} value={filter} onChange={setFilter} />
+          <PillTabs segmented={!compact} options={FILTERS} value={filter} onChange={setFilter} />
         </div>
 
         {files.length === 0 ? (

@@ -1,4 +1,4 @@
-import { Cpu, FolderKanban, Loader2 } from 'lucide-react'
+import { Cpu, Folder, FolderKanban, FolderOpen, Loader2 } from 'lucide-react'
 import { getModuleIcon } from '../../core/iconMap.js'
 import { Badge, Button, ThemeSwitcher } from '../ui'
 
@@ -9,6 +9,9 @@ export default function TopHeader({
   projectsRoot,
   headerActions = [],
   activeJobsByModule = {},
+  showFoldersToggle = false,
+  mediaDrawerOpen = false,
+  onToggleMediaDrawer,
   rightDrawerOpen = false,
   onHeaderAction,
   health,
@@ -52,6 +55,23 @@ export default function TopHeader({
 
       <div className="flex items-center gap-2 shrink-0">
         <ThemeSwitcher theme={theme} onChange={onChangeTheme} />
+
+        {showFoldersToggle && (
+          <Button
+            variant={mediaDrawerOpen ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={onToggleMediaDrawer}
+            aria-pressed={mediaDrawerOpen}
+            title={mediaDrawerOpen ? 'Hide Folders panel' : 'Open Folders panel on the right'}
+          >
+            {mediaDrawerOpen ? (
+              <FolderOpen className="w-3.5 h-3.5" />
+            ) : (
+              <Folder className="w-3.5 h-3.5 text-accent" />
+            )}
+            <span className="hidden sm:inline">Folders</span>
+          </Button>
+        )}
 
         {headerActions.map((action) => {
           const isDrawer = Boolean(action.module?.ui_slots?.right_drawer && !action.module?.ui_slots?.global_modal)

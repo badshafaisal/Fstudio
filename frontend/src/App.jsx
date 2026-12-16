@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2, RotateCw } from 'lucide-react'
 import { API_URL } from './api/client.js'
 import { useTheme } from './hooks/useTheme.js'
+import { useStoredToggle } from './hooks/useStoredToggle.js'
 import { triggerFullAppRestart } from './core/appRestart.js'
 import RestartOverlay from './core/RestartOverlay.jsx'
 import { useModuleRegistry } from './core/moduleRuntime.jsx'
@@ -95,22 +96,9 @@ export default function App() {
   const [activeJobsByModule, setActiveJobsByModule] = useState({})
   const [settingsVersion, setSettingsVersion] = useState(0)
 
-  const [rightDrawerOpen, setRightDrawerOpen] = useState(() => {
-    try {
-      return localStorage.getItem('fstudio:right-drawer-open:v1') === '1'
-    } catch {
-      return false
-    }
-  })
+  const [rightDrawerOpen, setRightDrawerOpen] = useStoredToggle('fstudio:right-drawer-open:v1', false)
+  const [mediaDrawerOpen, setMediaDrawerOpen] = useStoredToggle('fstudio:media-drawer-open:v1', false)
   const restoredFileRef = useRef(false)
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('fstudio:right-drawer-open:v1', rightDrawerOpen ? '1' : '0')
-    } catch {
-      // Ignore
-    }
-  }, [rightDrawerOpen])
 
   // If the currently open tool/modal was uninstalled or disabled, fall back safely to Media Bin
   useEffect(() => {
@@ -394,6 +382,10 @@ export default function App() {
     }
   }
 
+  const hasActiveDeck = Boolean(
+    currentProject && activeTool !== 'media_bin' && getModule(activeTool)?.ui_slots?.deck
+  )
+
   return (
     <>
       <AppShell
@@ -405,6 +397,9 @@ export default function App() {
             projectsRoot={projectsRoot}
             headerActions={headerActions}
             activeJobsByModule={activeJobsByModule}
+            showFoldersToggle={hasActiveDeck}
+            mediaDrawerOpen={mediaDrawerOpen}
+            onToggleMediaDrawer={() => setMediaDrawerOpen((o) => !o)}
             rightDrawerOpen={Boolean(rightDrawerModule && rightDrawerOpen)}
             onHeaderAction={handleHeaderAction}
             health={health}
@@ -457,6 +452,8 @@ export default function App() {
             setSelectedFile={setSelectedFile}
             activeTool={activeTool}
             onSelectTool={handleSelectTool}
+            mediaDrawerOpen={mediaDrawerOpen}
+            onCloseMediaDrawer={() => setMediaDrawerOpen(false)}
             rightDrawerOpen={rightDrawerOpen}
             onCloseRightDrawer={() => setRightDrawerOpen(false)}
             settingsVersion={settingsVersion}
