@@ -3,11 +3,14 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import threading
 from fastapi import HTTPException
 from backend.app.core.config import ROOT_DIR, settings
 from backend.app.core.database import get_db_path, get_schema_version, init_db
 from backend.app.core.lifecycle import BOOT_ID, is_managed_launcher, schedule_full_restart
 from backend.app.shared.gpu_detect import active_compute_device, probe_nvidia_gpu
+
+_GIT_LOCK = threading.Lock()
 
 
 def _run_git(args: list[str], timeout: int = 20) -> subprocess.CompletedProcess[str]:
@@ -132,7 +135,8 @@ def get_update_status() -> dict:
 
     fetch_error: str | None = None
     try:
-        fetch_res = _run_git(["fetch", "--quiet", "origin"], timeout=20)
+        with _GIT_LOCK:
+            fetch_res = _run_git(["fetch", "--quiet", "origin"], timeout=20)
         if fetch_res.returncode != 0:
             fetch_error = (fetch_res.stderr or fetch_res.stdout).strip() or "Failed to fetch origin."
     except subprocess.TimeoutExpired:
@@ -205,13 +209,30 @@ def apply_git_update() -> dict:
             detail="Local Core files have uncommitted edits. Commit, stash, or revert them before updating to avoid conflicts.",
         )
 
+    branch_res = _run_git(["symbolic-ref", "--short", "HEAD"], timeout=10)
+    branch = branch_res.stdout.strip() if branch_res.returncode == 0 else ""
+    upstream_res = _run_git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], timeout=10)
+    upstream = upstream_res.stdout.strip() if upstream_res.returncode == 0 and upstream_res.stdout.strip() else ""
+    if not upstream:
+        if not branch:
+            raise HTTPException(status_code=400, detail="Repository is in a detached HEAD state. Check out 'main' before updating.")
+        upstream = f"origin/{branch}"
+
+    remote_name = upstream.split("/", 1)[0] if "/" in upstream else "origin"
+    remote_branch = upstream.split("/", 1)[1] if "/" in upstream else branch
+
     try:
-        pull_res = _run_git(["pull", "--ff-only"], timeout=60)
+        with _GIT_LOCK:
+            fetch_res = _run_git(["fetch", "--quiet", remote_name], timeout=45)
+            if fetch_res.returncode != 0:
+                err_msg = (fetch_res.stderr or fetch_res.stdout).strip() or "git fetch failed."
+                raise HTTPException(status_code=502, detail=f"Could not fetch updates from {remote_name}: {err_msg}")
+            pull_res = _run_git(["merge", "--ff-only", upstream], timeout=30)
     except subprocess.TimeoutExpired:
-        raise HTTPException(status_code=504, detail="Git pull timed out.")
+        raise HTTPException(status_code=504, detail="Git update timed out.")
 
     if pull_res.returncode != 0:
-        err_msg = (pull_res.stderr or pull_res.stdout).strip() or "git pull --ff-only failed."
+        err_msg = (pull_res.stderr or pull_res.stdout).strip() or f"git merge --ff-only {upstream} failed."
         raise HTTPException(status_code=409, detail=err_msg)
 
     new_head_res = _run_git(["rev-parse", "HEAD"], timeout=10)
