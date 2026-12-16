@@ -434,22 +434,26 @@ export default function App() {
 
       {/* Dynamically Mounted Global Module Modals (e.g. URL Downloader) */}
       {globalModalModules.map((mod) => (
-        <ModuleSlot
+        <div
           key={mod.id}
-          module={mod}
-          exportName={mod.ui_slots?.global_modal}
-          compact
-          props={{
-            open: openModalModuleId === mod.id,
-            onClose: () => setOpenModalModuleId(null),
-            currentProject,
-            projects: topLevelProjects,
-            projectsRootName: projectsRoot.name,
-            onRefreshProjects: loadProjects,
-            onNotify: notify,
-            onReportJobs: (info) => reportModuleJobs(mod.id, info),
-          }}
-        />
+          className={openModalModuleId === mod.id ? 'fixed bottom-4 right-4 z-50 max-w-sm' : ''}
+        >
+          <ModuleSlot
+            module={mod}
+            exportName={mod.ui_slots?.global_modal}
+            compact={openModalModuleId !== mod.id}
+            props={{
+              open: openModalModuleId === mod.id,
+              onClose: () => setOpenModalModuleId(null),
+              currentProject,
+              projects: topLevelProjects,
+              projectsRootName: projectsRoot.name,
+              onRefreshProjects: loadProjects,
+              onNotify: notify,
+              onReportJobs: (info) => reportModuleJobs(mod.id, info),
+            }}
+          />
+        </div>
       ))}
 
       {/* Studio Manager (Install Tools, Model Manager, Storage & Runtime) */}

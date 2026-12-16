@@ -155,7 +155,7 @@
       "schema_version": "fstudio.module.v1",
       "id": "downloader",
       "name": "URL Downloader",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "Media & Audio",
       "tagline": "YouTube/URL -> DaVinci .mov, audio or image",
       "description": "Background yt-dlp queue with HTTP/SOCKS5 proxy support, smart folder routing, MP4 preview proxies, and DaVinci Resolve DNxHR/H.264+PCM .mov export.",
@@ -165,7 +165,7 @@
       "requires_gpu": false,
       "min_core_version": "0.3.0",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/downloader.zip",
-      "sha256": "2e9af1db7b859c901461d50e039abf46fd6547a7fdadc4b564ef292059b738a5",
+      "sha256": "e9cbd2241e8198d1ad89b3e77f628d8fec3875c474e2320dfff7ba4326ada0f4",
       "ui_slots": {
         "sidebar": {
           "label": "URL Downloader",
@@ -192,7 +192,8 @@
       "dependencies": {
         "python_env": "core",
         "python_packages": [
-          "yt-dlp"
+          "yt-dlp",
+          "requests[socks]"
         ],
         "npm_packages": []
       },

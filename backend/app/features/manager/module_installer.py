@@ -18,6 +18,7 @@ from backend.app.core.config import ROOT_DIR, settings
 from backend.app.core.database import get_app_setting, get_connection
 from backend.app.core.job_queue import job_queue, terminate_subprocess
 from backend.app.registry import (
+    FAILED_MODULES,
     discover_installed_module_dirs,
     load_module_manifest,
     mount_module,
@@ -49,7 +50,7 @@ _CORE_TABLES = {"app_settings", "schema_migrations", "installed_modules"}
 CORE_PROTECTED_PACKAGES = {
     "fastapi", "uvicorn", "python-multipart", "pydantic-settings", "watchdog",
     "huggingface-hub", "pydantic", "starlette", "anyio", "typing-extensions",
-    "h11", "click", "idna", "sniffio", "certifi", "urllib3", "requests",
+    "h11", "click", "idna", "sniffio", "certifi", "urllib3",
     "filelock", "fsspec", "packaging", "pyyaml", "tqdm", "colorama", "python-dotenv",
     "pydantic-core", "annotated-types", "httpx", "httpcore", "websockets", "watchfiles",
     "uvloop", "httptools",
@@ -382,7 +383,12 @@ def start_install_module(
             )
             _run_hook(final_dir, raw_manifest, "on_install")
             job_queue.update(job["job_id"], percent=92.0, detail="Mounting backend routes...")
-            mount_module(app, final_dir, call_startup=True)
+            try:
+                mount_module(app, final_dir, call_startup=True)
+            except Exception as mount_exc:
+                FAILED_MODULES[mod_id] = str(mount_exc)
+                set_module_enabled_row(mod_id, False)
+                raise
 
             # 6. Queue any optional selected models (skip already-installed)
             queued_models: list[str] = []
@@ -526,7 +532,15 @@ def toggle_module(app: FastAPI, module_id: str, enabled: bool) -> dict[str, Any]
         raise HTTPException(status_code=404, detail=f"Module '{module_id}' is not installed.")
     set_module_enabled_row(module_id, enabled)
     if enabled:
-        mount_module(app, mod_dir, call_startup=True)
+        try:
+            mount_module(app, mod_dir, call_startup=True)
+        except Exception as exc:
+            set_module_enabled_row(module_id, False)
+            FAILED_MODULES[module_id] = str(exc)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to enable '{module_id}': {exc}",
+            ) from exc
     else:
         unmount_module(app, module_id)
     return {"id": module_id, "enabled": enabled}

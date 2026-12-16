@@ -208,6 +208,9 @@ def list_modules_overview() -> dict[str, Any]:
         err = manifest_err or FAILED_MODULES.get(mod_id, "")
         enabled = bool(db_row["enabled"]) if db_row is not None else installed
         mounted = mod_id in MOUNTED_MODULES
+        if installed and enabled and not mounted and not err:
+            if (base.get("backend") or {}).get("entry"):
+                err = "Backend route is not mounted. Try Disable then Enable, or reinstall."
 
         items.append(
             {

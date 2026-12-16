@@ -57,6 +57,9 @@ export function useStudioManager({ open, onModulesChanged, onNotify }) {
         }
       } else if (j.status === 'error' && !prevDoneRef.current.has(j.job_id)) {
         prevDoneRef.current.add(j.job_id)
+        if (j.kind === 'module_install' || j.kind === 'module_uninstall') {
+          modulesTouched = true
+        }
         onNotify?.(j.error || `${j.title} failed`, 'error')
       }
     }
@@ -184,13 +187,16 @@ export function useStudioManager({ open, onModulesChanged, onNotify }) {
   const toggleModule = useCallback(
     (module_id, enabled) =>
       runAction(`toggle:${module_id}`, async () => {
-        await apiFetch('/api/manager/modules/toggle', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ module_id, enabled }),
-        })
-        await loadModules()
-        onModulesChanged?.()
+        try {
+          await apiFetch('/api/manager/modules/toggle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ module_id, enabled }),
+          })
+        } finally {
+          await loadModules().catch(() => {})
+          onModulesChanged?.()
+        }
       }),
     [runAction, loadModules, onModulesChanged]
   )
