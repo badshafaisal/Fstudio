@@ -5,7 +5,6 @@ import {
   FilePlus,
   FileText,
   Film,
-  Sparkles,
   UploadCloud,
   Wand2,
   X,
@@ -416,19 +415,13 @@ export default function ToolDropDeck({
     )
   }
 
-  // 3. Compact Drop Bar for Upcoming Tools (Step 14)
+  // 3. Compact Drop Bar for Upcoming Tools
   const meta = {
     image_gen: {
       title: 'Image Generator',
       icon: Wand2,
       accent: 'text-purple',
-      desc: 'Generate thumbnails & visual assets directly into 04_Images_and_Thumbnails/.',
-    },
-    ai_chat: {
-      title: 'AI Script Agent (Step 14)',
-      icon: Sparkles,
-      accent: 'text-pink',
-      desc: 'Gemini / Groq / OpenRouter chat with sandboxed project file tools mounts here.',
+      desc: 'Tip: You can also generate thumbnails & visuals right now via Gemini AI on the right panel!',
     },
   }[activeTool]
 

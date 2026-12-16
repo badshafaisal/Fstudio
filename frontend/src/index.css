@@ -535,9 +535,15 @@ body {
     box-shadow: var(--shadow-float);
   }
 
+  .studio-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
   .studio-dialog::backdrop {
     background-color: var(--bg-backdrop);
     backdrop-filter: blur(6px);
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
 
   .studio-floating-window {
@@ -686,6 +692,64 @@ body {
   .studio-resize-handle[data-dragging="true"] .studio-resize-pill {
     inline-size: 64px;
     block-size: 4px;
+    background-color: var(--accent);
+    box-shadow: var(--glow-accent);
+  }
+
+  /* Vertical Resizable Split-Pane Border Handle (Right-Side AI Partition) */
+  .studio-resize-handle-vertical {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 10px;
+    block-size: 100%;
+    cursor: col-resize;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    outline: none;
+  }
+
+  .studio-resize-handle-vertical::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 50%;
+    inline-size: 1px;
+    transform: translateX(-50%);
+    background-color: var(--border-subtle);
+    transition:
+      background-color var(--duration-fast) var(--ease-studio),
+      inline-size var(--duration-fast) var(--ease-studio);
+  }
+
+  .studio-resize-pill-vertical {
+    position: relative;
+    z-index: 1;
+    inline-size: 3px;
+    block-size: 40px;
+    border-radius: var(--radius-pill);
+    background-color: var(--border-strong);
+    transition:
+      inline-size var(--duration-fast) var(--ease-studio),
+      block-size var(--duration-fast) var(--ease-studio),
+      background-color var(--duration-fast) var(--ease-studio),
+      box-shadow var(--duration-fast) var(--ease-studio);
+  }
+
+  .studio-resize-handle-vertical:hover::before,
+  .studio-resize-handle-vertical:focus-visible::before,
+  .studio-resize-handle-vertical[data-dragging="true"]::before {
+    background-color: var(--accent-border);
+    inline-size: 1.5px;
+  }
+
+  .studio-resize-handle-vertical:hover .studio-resize-pill-vertical,
+  .studio-resize-handle-vertical:focus-visible .studio-resize-pill-vertical,
+  .studio-resize-handle-vertical[data-dragging="true"] .studio-resize-pill-vertical {
+    inline-size: 4px;
+    block-size: 64px;
     background-color: var(--accent);
     box-shadow: var(--glow-accent);
   }

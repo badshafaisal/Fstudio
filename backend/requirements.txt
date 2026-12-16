@@ -8,3 +8,4 @@ pydub
 audioop-lts; python_version >= "3.13"
 google-genai
 faster-whisper
+pillow>=11.0.0

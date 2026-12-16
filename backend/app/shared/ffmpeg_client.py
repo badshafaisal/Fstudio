@@ -150,6 +150,51 @@ def probe_media_info(media_path: Path) -> dict:
     }
 
 
+_ALPHA_PIX_FMT_PREFIXES = ("yuva", "rgba", "bgra", "argb", "abgr", "gbrap", "ya")
+
+
+def _probe_video_alpha_meta(src_file: Path, env: dict[str, str]) -> tuple[bool, int, int, str]:
+    """Return (has_alpha, width, height, fps_str) for the first video stream."""
+    ffprobe = resolve_ffprobe_exe()
+    if not ffprobe:
+        return False, 0, 0, "30"
+    try:
+        res = subprocess.run(
+            [
+                ffprobe,
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=pix_fmt,width,height,r_frame_rate",
+                "-of",
+                "json",
+                str(src_file),
+            ],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=10,
+        )
+        if res.returncode != 0 or not res.stdout.strip():
+            return False, 0, 0, "30"
+        streams = json.loads(res.stdout).get("streams") or []
+        if not streams:
+            return False, 0, 0, "30"
+        st = streams[0]
+        pix_fmt = str(st.get("pix_fmt") or "").lower()
+        has_alpha = pix_fmt.startswith(_ALPHA_PIX_FMT_PREFIXES)
+        w = int(st.get("width") or 0)
+        h = int(st.get("height") or 0)
+        fps_str = str(st.get("r_frame_rate") or "30")
+        if fps_str in {"0/0", "0", ""}:
+            fps_str = "30"
+        return has_alpha, w, h, fps_str
+    except Exception:
+        return False, 0, 0, "30"
+
+
 def generate_minimal_preview_mp4(
     src_file: Path,
     preview_dest: Path,
@@ -157,40 +202,93 @@ def generate_minimal_preview_mp4(
     on_proc: Callable[[subprocess.Popen | None], None] | None = None,
     is_cancelled: Callable[[], bool] | None = None,
 ) -> bool:
-    """Create a lightweight 480p H.264/AAC MP4 proxy in cache/previews/ for browser playback."""
+    """
+    Create a lightweight 480p H.264/AAC MP4 proxy in cache/previews/ for browser playback.
+    When the source carries an alpha channel (e.g. ProRes 4444 / PNG .mov subtitles),
+    composites the browser-only proxy over a subtle transparency checkerboard so users
+    can visually confirm alpha transparency inside Media Gallery (source .mov untouched).
+    """
+    run_env = env or get_portable_env()
     ffmpeg_exe = resolve_ffmpeg_exe()
     tmp_preview = preview_dest.with_suffix(".tmp.mp4")
-    cmd = [
-        ffmpeg_exe,
-        "-y",
-        "-i",
-        str(src_file),
-        "-vf",
-        "scale='min(854,iw)':-2",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "28",
-        "-pix_fmt",
-        "yuv420p",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "96k",
-        "-movflags",
-        "+faststart",
-        "-loglevel",
-        "error",
-        str(tmp_preview),
-    ]
+
+    has_alpha, src_w, src_h, fps_str = _probe_video_alpha_meta(src_file, run_env)
+    if has_alpha:
+        grid = "36x64" if (src_h > src_w > 0) else "64x36"
+        cmd = [
+            ffmpeg_exe,
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            (
+                f"color=c=#1c1c21:s={grid}:r={fps_str}:d=0.05,"
+                "geq=r=if(mod(X+Y\\,2)\\,38\\,24):g=if(mod(X+Y\\,2)\\,38\\,24):b=if(mod(X+Y\\,2)\\,44\\,30),"
+                "loop=-1:size=1:start=0"
+            ),
+            "-i",
+            str(src_file),
+            "-filter_complex",
+            (
+                "[1:v]scale='min(854,iw)':-2[fg];"
+                "[0:v][fg]scale2ref=flags=neighbor[bg][fg2];"
+                "[bg][fg2]overlay=0:0:shortest=1,format=yuv420p[vout]"
+            ),
+            "-map",
+            "[vout]",
+            "-map",
+            "1:a?",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "26",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "96k",
+            "-movflags",
+            "+faststart",
+            "-loglevel",
+            "error",
+            str(tmp_preview),
+        ]
+    else:
+        cmd = [
+            ffmpeg_exe,
+            "-y",
+            "-i",
+            str(src_file),
+            "-vf",
+            "scale='min(854,iw)':-2",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "28",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "96k",
+            "-movflags",
+            "+faststart",
+            "-loglevel",
+            "error",
+            str(tmp_preview),
+        ]
+
     proc = subprocess.Popen(
         cmd,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
-        env=env or get_portable_env(),
+        env=run_env,
     )
     if on_proc:
         on_proc(proc)

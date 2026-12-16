@@ -14,6 +14,7 @@ FEATURE_REGISTRY: list[str] = [
     "tools",
     "voice",
     "subtitles",
+    "ai_chat",
 ]
 
 LOADED_FEATURES: list[str] = []

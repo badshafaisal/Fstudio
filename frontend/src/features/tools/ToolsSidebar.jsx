@@ -84,10 +84,10 @@ export const STUDIO_TOOLS = [
   {
     id: 'ai_chat',
     label: 'AI Script Agent',
-    description: 'Gemini / Groq / OpenRouter',
+    description: 'Gemini AI chat, project analyzer & image generator (right partition)',
     icon: Sparkles,
     accent: 'text-pink',
-    soon: true,
+    soon: false,
   },
 ]
 
@@ -96,6 +96,7 @@ export default function ToolsSidebar({
   projectsCount,
   projectsRoot,
   activeTool,
+  aiChatOpen = false,
   onSelectTool,
   onBackToHub,
   updateInfo,
@@ -160,7 +161,7 @@ export default function ToolsSidebar({
             </p>
             {STUDIO_TOOLS.map((tool) => {
               const Icon = tool.icon
-              const active = activeTool === tool.id
+              const active = tool.id === 'ai_chat' ? aiChatOpen : activeTool === tool.id
               return (
                 <button
                   key={tool.id}

@@ -81,8 +81,32 @@ export default function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [downloaderOpen, setDownloaderOpen] = useState(false)
+  const [aiChatOpen, setAiChatOpen] = useState(() => {
+    try {
+      return localStorage.getItem('studioos:ai-drawer-open:v1') === '1'
+    } catch {
+      return false
+    }
+  })
   const [inboxVersion, setInboxVersion] = useState(0)
+  const [aiSettingsVersion, setAiSettingsVersion] = useState(0)
   const restoredFileRef = useRef(false)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('studioos:ai-drawer-open:v1', aiChatOpen ? '1' : '0')
+    } catch {
+      // Ignore
+    }
+  }, [aiChatOpen])
+
+  const handleSelectTool = useCallback((toolId) => {
+    if (toolId === 'ai_chat') {
+      setAiChatOpen((prev) => !prev)
+      return
+    }
+    setActiveTool(toolId)
+  }, [])
 
   const notify = useCallback((message, kind = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
@@ -289,6 +313,8 @@ export default function App() {
             onChangeTheme={setTheme}
             onBackToHub={handleBackToHub}
             onOpenDownloader={() => setDownloaderOpen(true)}
+            aiChatOpen={aiChatOpen}
+            onToggleAiChat={() => setAiChatOpen((o) => !o)}
           />
         }
         sidebar={
@@ -297,7 +323,8 @@ export default function App() {
             projectsCount={topLevelProjects.length}
             projectsRoot={projectsRoot}
             activeTool={activeTool}
-            onSelectTool={setActiveTool}
+            aiChatOpen={aiChatOpen}
+            onSelectTool={handleSelectTool}
             onBackToHub={handleBackToHub}
             updateInfo={updateInfo}
             updating={updating}
@@ -329,7 +356,10 @@ export default function App() {
             selectedFile={selectedFile}
             setSelectedFile={handleSelectGalleryFile}
             activeTool={activeTool}
-            onSelectTool={setActiveTool}
+            onSelectTool={handleSelectTool}
+            aiChatOpen={aiChatOpen}
+            onCloseAiChat={() => setAiChatOpen(false)}
+            aiSettingsVersion={aiSettingsVersion}
             droppedFile={droppedFile}
             onDropFile={setDroppedFile}
             downloadJobs={downloadJobs}
@@ -369,6 +399,7 @@ export default function App() {
         onChangeTheme={setTheme}
         onSaved={(updatedPrefs) => {
           setInboxVersion((v) => v + 1)
+          setAiSettingsVersion((v) => v + 1)
           const projectsDirChanged =
             updatedPrefs?.projects_dir &&
             projectsRoot.path &&

@@ -54,8 +54,70 @@ def _m001_initial_core_tables(conn: sqlite3.Connection) -> None:
     )
 
 
+def _m002_ai_chat_tables(conn: sqlite3.Connection) -> None:
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS ai_chat_sessions (
+            id TEXT PRIMARY KEY,
+            project_path TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT 'New Chat',
+            model TEXT NOT NULL DEFAULT 'gemini-2.5-flash',
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_ai_sessions_project
+            ON ai_chat_sessions (project_path, updated_at DESC);
+
+        CREATE TABLE IF NOT EXISTS ai_chat_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            role TEXT NOT NULL,
+            content TEXT NOT NULL,
+            tool_actions_json TEXT NOT NULL DEFAULT '[]',
+            attachments_json TEXT NOT NULL DEFAULT '[]',
+            created_at REAL NOT NULL,
+            FOREIGN KEY (session_id) REFERENCES ai_chat_sessions(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_ai_messages_session
+            ON ai_chat_messages (session_id, id ASC);
+        """
+    )
+
+
+def _m003_subtitle_presets_v3(conn: sqlite3.Connection) -> None:
+    """Upgrade subtitle_presets to store unlimited rich v3 JSON presets cleanly."""
+    existing_cols = {
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(subtitle_presets)").fetchall()
+    }
+    additions = [
+        ("slug", "TEXT NOT NULL DEFAULT ''"),
+        ("category", "TEXT NOT NULL DEFAULT 'Custom'"),
+        ("role", "TEXT NOT NULL DEFAULT 'subtitle'"),
+        ("tags_json", "TEXT NOT NULL DEFAULT '[]'"),
+        ("description", "TEXT NOT NULL DEFAULT ''"),
+        ("is_builtin", "INTEGER NOT NULL DEFAULT 0"),
+        ("config_json", "TEXT NOT NULL DEFAULT ''"),
+        ("updated_at", "TEXT NOT NULL DEFAULT ''"),
+    ]
+    for col_name, col_def in additions:
+        if col_name not in existing_cols:
+            conn.execute(f"ALTER TABLE subtitle_presets ADD COLUMN {col_name} {col_def}")
+
+    conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_subtitle_presets_role_cat
+            ON subtitle_presets (role, category, id ASC)
+        """
+    )
+
+
 MIGRATIONS: list[tuple[int, str, Callable[[sqlite3.Connection], None]]] = [
     (1, "initial_core_tables", _m001_initial_core_tables),
+    (2, "ai_chat_tables", _m002_ai_chat_tables),
+    (3, "subtitle_presets_v3", _m003_subtitle_presets_v3),
 ]
 
 

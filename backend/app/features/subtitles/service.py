@@ -1,3 +1,4 @@
+from math import gcd
 from pathlib import Path
 import shutil
 from fastapi import HTTPException
@@ -8,13 +9,21 @@ from backend.app.shared.ffmpeg_client import (
     generate_minimal_preview_mp4,
     preview_cache_path,
     probe_duration_seconds,
+    probe_media_info,
 )
 from backend.app.shared.file_helpers import sanitize_stem, unique_dest_path
 from backend.app.shared.gpu_detect import active_compute_device, get_cuda_device_count
 from .alpha_export import check_alpha_render_support, render_alpha_mov
 from .ass_builder import build_srt
 from .draft_cache import DRAFT_SUFFIX, build_draft, load_draft_by_rel_path, save_draft_file
-from .schemas import ExportSubtitlesRequest, SaveDraftRequest, SubtitleDraft, TranscribeRequest
+from .presets_repo import get_preset, list_presets
+from .schemas import (
+    ExportSubtitlesRequest,
+    SaveDraftRequest,
+    SubtitleDraft,
+    SubtitleStyleConfig,
+    TranscribeRequest,
+)
 from .transcriber import (
     SUPPORTED_LANGUAGES,
     SUPPORTED_WHISPER_MODELS,
@@ -24,10 +33,70 @@ from .transcriber import (
 )
 
 SUBTITLE_NAMESPACE = "subtitles"
-MEDIA_EXTS = {
-    ".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac", ".opus",
-    ".mp4", ".mov", ".mkv", ".webm", ".avi",
-}
+VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi"}
+AUDIO_EXTS = {".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac", ".opus"}
+MEDIA_EXTS = VIDEO_EXTS | AUDIO_EXTS
+
+
+def _format_aspect_label(width: int, height: int) -> str:
+    if width <= 0 or height <= 0:
+        return "16:9"
+    ratio = width / height
+    known = [
+        (16 / 9, "16:9"),
+        (9 / 16, "9:16"),
+        (1.0, "1:1"),
+        (4 / 5, "4:5"),
+        (5 / 4, "5:4"),
+        (4 / 3, "4:3"),
+        (3 / 4, "3:4"),
+        (21 / 9, "21:9"),
+    ]
+    for target, label in known:
+        tol = 0.06 if label == "21:9" else 0.025
+        if abs(ratio - target) <= tol:
+            return label
+    g = gcd(width, height)
+    rw, rh = width // g, height // g
+    if rw <= 32 and rh <= 32:
+        return f"{rw}:{rh}"
+    return f"{ratio:.2f}:1"
+
+
+def get_media_meta_service(rel_path: str) -> dict:
+    """Probe native resolution, aspect ratio, fps & duration so videos auto-lock canvas ratio."""
+    target = resolve_safe_path(rel_path, allow_root=False)
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Media file not found.")
+    ext = target.suffix.lower()
+    if ext not in MEDIA_EXTS:
+        raise HTTPException(status_code=400, detail=f"Unsupported media file '{ext}'.")
+
+    info = probe_media_info(target)
+    width = int(info.get("width") or 0)
+    height = int(info.get("height") or 0)
+    is_video = ext in VIDEO_EXTS and width > 0 and height > 0
+    raw_fps = info.get("fps")
+    fps = int(round(float(raw_fps))) if raw_fps else 30
+    fps = max(15, min(120, fps))
+    duration = float(info.get("duration") or 0.0)
+    if duration <= 0:
+        duration = probe_duration_seconds(target)
+
+    return {
+        "path": rel_path,
+        "name": target.name,
+        "kind": "video" if is_video else "audio",
+        "is_video": is_video,
+        "auto_ratio": is_video,
+        "width": width if is_video else 1920,
+        "height": height if is_video else 1080,
+        "aspect_label": _format_aspect_label(width, height) if is_video else "16:9",
+        "fps": fps,
+        "duration": round(duration, 3),
+        "video_codec": info.get("video_codec"),
+        "audio_codec": info.get("audio_codec"),
+    }
 
 
 def get_subtitles_status() -> dict:
@@ -76,6 +145,17 @@ def _write_srt_file(draft: SubtitleDraft, dest_srt: Path) -> str:
     return dest_srt.relative_to(base).as_posix()
 
 
+def _load_presets_map() -> dict[int, SubtitleStyleConfig]:
+    items = list_presets()
+    out: dict[int, SubtitleStyleConfig] = {}
+    for p in items:
+        try:
+            out[int(p["id"])] = SubtitleStyleConfig.model_validate(p["config"])
+        except Exception:
+            pass
+    return out
+
+
 def _run_transcribe_job(job_id: str, payload: TranscribeRequest) -> None:
     work_dir = settings.resolved_cache_dir / "tmp" / f"sub_{job_id}"
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -89,9 +169,23 @@ def _run_transcribe_job(job_id: str, payload: TranscribeRequest) -> None:
         dest_dir.mkdir(parents=True, exist_ok=True)
         rel_source = src_path.relative_to(base).as_posix()
 
+        # Auto-detect native video width/height/fps so video aspect ratio locks automatically
+        meta = get_media_meta_service(payload.source_path)
+        is_video_auto = bool(meta["is_video"])
+        canvas_w = int(meta["width"]) if is_video_auto else int(payload.canvas_width or 1920)
+        canvas_h = int(meta["height"]) if is_video_auto else int(payload.canvas_height or 1080)
+        fps = int(meta["fps"]) if is_video_auto else int(payload.fps or 30)
+
+        # Resolve active style (preset_id -> DB preset, else payload.style)
+        active_style = payload.style
+        if payload.preset_id is not None:
+            pr = get_preset(payload.preset_id)
+            if pr is not None:
+                active_style = SubtitleStyleConfig.model_validate(pr["config"])
+
         # 1. Extract 16kHz mono WAV
         job_queue.update(job_id, status="extracting", percent=4.0, detail="Extracting 16kHz audio...")
-        duration = probe_duration_seconds(src_path)
+        duration = float(meta["duration"] or 0.0) or probe_duration_seconds(src_path)
         wav_path = work_dir / "audio_16k.wav"
         extract_audio_16k_wav(
             src_path,
@@ -130,7 +224,7 @@ def _run_transcribe_job(job_id: str, payload: TranscribeRequest) -> None:
         if job_queue.is_cancelled(job_id):
             return
 
-        # 3. Build & save normalized JSON draft
+        # 3. Build & save normalized v3 JSON draft
         draft = build_draft(
             source_rel_path=rel_source,
             duration=result["duration"] or duration,
@@ -138,10 +232,11 @@ def _run_transcribe_job(job_id: str, payload: TranscribeRequest) -> None:
             model=payload.model,
             raw_segments=result["segments"],
             max_words_per_cue=payload.max_words_per_cue,
-            canvas_width=payload.canvas_width,
-            canvas_height=payload.canvas_height,
-            fps=payload.fps,
-            style=payload.style,
+            canvas_width=canvas_w,
+            canvas_height=canvas_h,
+            fps=fps,
+            style=active_style,
+            auto_ratio=is_video_auto,
         )
 
         stem = sanitize_stem(payload.output_stem or src_path.stem, fallback="subtitles")
@@ -164,17 +259,22 @@ def _run_transcribe_job(job_id: str, payload: TranscribeRequest) -> None:
 
         # 5. Export transparent alpha .mov if selected
         if wants_mov:
+            presets_map = _load_presets_map()
+            codec_label = "PNG Alpha .mov" if payload.alpha_codec == "png_mov" else "ProRes 4444 .mov"
             job_queue.update(
                 job_id,
                 status="rendering",
                 percent=whisper_end_pct + 4.0,
-                detail="Rendering transparent ProRes 4444 .mov...",
+                detail=f"Rendering transparent {codec_label}...",
             )
             dest_mov = unique_dest_path(dest_dir, f"{stem}_subs", ".mov")
             render_alpha_mov(
                 draft,
                 dest_mov,
                 work_dir=work_dir / "alpha",
+                alpha_codec=payload.alpha_codec,
+                render_engine=payload.render_engine,
+                presets_by_id=presets_map,
                 on_progress=lambda pct: job_queue.update(
                     job_id,
                     percent=round(66.0 + (pct / 100.0) * 30.0, 1),
@@ -184,7 +284,6 @@ def _run_transcribe_job(job_id: str, payload: TranscribeRequest) -> None:
                 is_cancelled=lambda: job_queue.is_cancelled(job_id),
             )
             mov_rel = dest_mov.relative_to(base).as_posix()
-            # Generate browser MP4 preview in cache/previews/ so the .mov plays inside Media Gallery
             job_queue.update(job_id, percent=97.5, detail="Creating preview proxy...")
             generate_minimal_preview_mp4(dest_mov, preview_cache_path(mov_rel))
 
@@ -225,6 +324,8 @@ def _run_export_job(
     target_folder: str,
     output_stem: str,
     export_mode: str,
+    alpha_codec: str = "prores_4444",
+    render_engine: str = "auto",
 ) -> None:
     work_dir = settings.resolved_cache_dir / "tmp" / f"sub_exp_{job_id}"
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -250,17 +351,22 @@ def _run_export_job(
             srt_rel = _write_srt_file(draft, dest_srt)
 
         if export_mode in {"mov", "both"}:
+            presets_map = _load_presets_map()
+            codec_label = "PNG Alpha .mov" if alpha_codec == "png_mov" else "ProRes 4444 .mov"
             job_queue.update(
                 job_id,
                 status="rendering",
                 percent=20.0,
-                detail="Rendering transparent ProRes 4444 .mov...",
+                detail=f"Rendering transparent {codec_label}...",
             )
             dest_mov = unique_dest_path(dest_dir, f"{stem}_subs", ".mov")
-            render_alpha_mov(
+            used_engine = render_alpha_mov(
                 draft,
                 dest_mov,
                 work_dir=work_dir / "alpha",
+                alpha_codec=alpha_codec,
+                render_engine=render_engine,
+                presets_by_id=presets_map,
                 on_progress=lambda pct: job_queue.update(
                     job_id,
                     percent=round(20.0 + (pct / 100.0) * 76.0, 1),
@@ -270,7 +376,7 @@ def _run_export_job(
                 is_cancelled=lambda: job_queue.is_cancelled(job_id),
             )
             mov_rel = dest_mov.relative_to(base).as_posix()
-            job_queue.update(job_id, percent=97.0, detail="Creating preview proxy...")
+            job_queue.update(job_id, percent=97.0, detail=f"Creating preview proxy ({used_engine})...")
             generate_minimal_preview_mp4(dest_mov, preview_cache_path(mov_rel))
 
         if job_queue.is_cancelled(job_id):
@@ -340,6 +446,11 @@ def start_export_service(payload: ExportSubtitlesRequest) -> dict:
     if not draft.segments:
         raise HTTPException(status_code=400, detail="Subtitle draft has no segments to export.")
 
+    if payload.timeline_mode is not None:
+        draft = draft.model_copy(update={"timeline_mode": payload.timeline_mode})
+    if payload.render_ranges is not None:
+        draft = draft.model_copy(update={"render_ranges": payload.render_ranges})
+
     title = payload.output_stem.strip() or Path(draft.source_path or "subtitles").stem
     job = job_queue.create(
         SUBTITLE_NAMESPACE,
@@ -366,6 +477,8 @@ def start_export_service(payload: ExportSubtitlesRequest) -> dict:
         payload.target_folder,
         payload.output_stem,
         payload.export_mode,
+        payload.alpha_codec,
+        payload.render_engine,
     )
     return job
 

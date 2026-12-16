@@ -1,4 +1,4 @@
-import { Cpu, Download, FolderKanban, Loader2 } from 'lucide-react'
+import { Cpu, Download, FolderKanban, Loader2, Sparkles } from 'lucide-react'
 import { Badge, Button, ThemeSwitcher } from '../ui'
 
 export default function TopHeader({
@@ -12,6 +12,8 @@ export default function TopHeader({
   onChangeTheme,
   onBackToHub,
   onOpenDownloader,
+  aiChatOpen = false,
+  onToggleAiChat = null,
 }) {
   return (
     <header
@@ -49,6 +51,18 @@ export default function TopHeader({
 
       <div className="flex items-center gap-2 shrink-0">
         <ThemeSwitcher theme={theme} onChange={onChangeTheme} />
+
+        {currentProject && onToggleAiChat && (
+          <Button
+            variant={aiChatOpen ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={onToggleAiChat}
+            title={aiChatOpen ? 'Hide Gemini AI Assistant panel' : 'Open Gemini AI Assistant panel'}
+          >
+            <Sparkles className={`w-3.5 h-3.5 ${aiChatOpen ? 'text-accent' : 'text-pink'}`} />
+            <span className="hidden sm:inline">Gemini AI</span>
+          </Button>
+        )}
 
         <Button
           variant={activeDownloadJobs.length > 0 ? 'info' : 'secondary'}
