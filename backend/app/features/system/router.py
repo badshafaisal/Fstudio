@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
+from backend.app.core.about import get_about_info
 from backend.app.registry import LOADED_FEATURES
 from .service import apply_git_update, get_health_info, get_update_status, schedule_full_restart
 
@@ -13,6 +14,11 @@ class RestartRequest(BaseModel):
 @router.get("/health")
 def system_health() -> dict:
     return get_health_info(LOADED_FEATURES)
+
+
+@router.get("/about")
+def system_about() -> dict:
+    return get_about_info()
 
 
 @router.get("/update-status")

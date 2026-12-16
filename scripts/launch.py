@@ -411,7 +411,7 @@ def main() -> int:
     env["STUDIO_LAUNCHER_PID"] = str(os.getpid())
 
     def _spawn_backend() -> subprocess.Popen:
-        print(f"\n  Fstudio  |  Mode: {device.upper()}  |  App: http://{host}:{frontend_port}  |  API: http://{host}:{backend_port}", flush=True)
+        print(f"\n  Fstudio  ·  by Badsha Faisal  |  Mode: {device.upper()}  |  App: http://{host}:{frontend_port}  |  API: http://{host}:{backend_port}", flush=True)
         print("  Logs: clean (live progress + errors only; set STUDIO_VERBOSE_HTTP=1 for all HTTP)\n", flush=True)
         return subprocess.Popen(
             [

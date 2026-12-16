@@ -6,6 +6,7 @@ export default function StatusBar({
   projectsRoot,
   activeJobCount = 0,
   health,
+  onOpenAbout,
 }) {
   const folderCount = (currentProject?.children || []).filter((c) => c.type === 'folder').length
   const targetLabel = currentProject
@@ -43,6 +44,16 @@ export default function StatusBar({
             <Cpu className="w-3 h-3 text-accent" />
             {health.compute_device}
           </span>
+        )}
+        {onOpenAbout && (
+          <button
+            type="button"
+            onClick={onOpenAbout}
+            className="hidden sm:inline text-[10px] text-ink-muted hover:text-ink transition-colors cursor-pointer"
+            title="About Fstudio & author credits"
+          >
+            by {health?.author || 'Badsha Faisal'}
+          </button>
         )}
       </div>
     </footer>

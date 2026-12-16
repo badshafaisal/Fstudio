@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from backend.app.core.about import ABOUT_META
 from backend.app.core.config import settings
 from backend.app.core.database import get_active_projects_dir, init_db
 from backend.app.core.terminal_ui import install_clean_terminal_logging, terminal_ui
@@ -30,7 +31,14 @@ async def lifespan(_app: FastAPI):
 
 def create_app(enabled_features: list[str] | None = None) -> FastAPI:
     install_clean_terminal_logging()
-    application = FastAPI(title="Fstudio API", version=settings.core_version, lifespan=lifespan)
+    application = FastAPI(
+        title="Fstudio API",
+        description=str(ABOUT_META["tagline"]),
+        version=settings.core_version,
+        contact={"name": str(ABOUT_META["author"]), "url": str(ABOUT_META["github_url"])},
+        license_info={"name": str(ABOUT_META["license"]), "url": str(ABOUT_META["license_url"])},
+        lifespan=lifespan,
+    )
     application.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],

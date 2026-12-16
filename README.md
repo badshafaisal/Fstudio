@@ -92,3 +92,14 @@ Fstudio/
 ├── runtime/             # [gitignored] Portable uv, Python, Node, FFmpeg
 └── cache/               # [gitignored] Confined HF, uv, npm, tmp caches
 ```
+
+---
+
+## Author & License
+
+- **Created by:** [Badsha Faisal](https://github.com/badshafaisal) (`@badshafaisal`)
+- **Core Repository:** https://github.com/badshafaisal/Fstudio
+- **Official Modules Repository:** https://github.com/badshafaisal/Fstudio-modules
+- **License:** [MIT License](./LICENSE) — see also [NOTICE](./NOTICE)
+
+Copyright © 2026 **Badsha Faisal**. The original copyright and attribution notice must be retained in all copies, forks, or substantial portions of the software.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpCircle, Blocks, Box, HardDrive, Loader2, RotateCw, Trash2 } from 'lucide-react'
+import { ArrowUpCircle, Blocks, Box, HardDrive, Info, Loader2, RotateCw, Trash2 } from 'lucide-react'
 import { Alert, Badge, Button, Modal } from '../../components/ui'
+import AboutTab from './AboutTab.jsx'
 import ModelsTab from './ModelsTab.jsx'
 import ModuleActionDialog from './ModuleActionDialog.jsx'
 import ModulesTab from './ModulesTab.jsx'
@@ -13,6 +14,7 @@ const TABS = [
   { id: 'updates', label: 'Updates', icon: ArrowUpCircle },
   { id: 'models', label: 'Model Manager', icon: Box },
   { id: 'storage', label: 'Storage & Runtime', icon: HardDrive },
+  { id: 'about', label: 'About', icon: Info },
 ]
 
 export default function StudioManagerModal({
@@ -211,13 +213,15 @@ export default function StudioManagerModal({
               onOpenFolder={mgr.openFolder}
               onCancelJob={mgr.cancelJob}
             />
-          ) : (
+          ) : activeTab === 'storage' ? (
             <StorageTab
               storageData={mgr.storageData}
               busyAction={mgr.busyAction}
               onClearCaches={mgr.clearCaches}
               onOpenFolder={mgr.openFolder}
             />
+          ) : (
+            <AboutTab coreVersion={coreUpdate?.core_version || mgr.modulesData?.core_version} />
           )}
         </div>
       </Modal>

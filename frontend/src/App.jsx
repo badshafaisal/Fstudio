@@ -438,7 +438,7 @@ export default function App() {
             activeFolder={activeFolder}
             projectsRoot={projectsRoot}
             activeJobCount={totalActiveJobs}
-            health={health}
+            health={health} onOpenAbout={() => setManagerTab('about')}
           />
         }
       >
