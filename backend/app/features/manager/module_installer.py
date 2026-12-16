@@ -37,6 +37,7 @@ from .module_catalog import (
     delete_installed_module_row,
     get_installed_db_map,
     load_catalog_entries,
+    refresh_remote_catalog,
     set_module_enabled_row,
     upsert_installed_module,
 )
@@ -323,9 +324,19 @@ def start_install_module(
                     _safe_extract_zip(src, extracted)
                 source_label = "local"
             else:
+                dl_url, dl_sha = source_url, expected_sha
+                if cat_entry and not payload.source_url.strip():
+                    try:
+                        refresh_remote_catalog()
+                        fresh = next((m for m in load_catalog_entries() if str(m.get("id")) == req_id), None)
+                        if fresh and fresh.get("download_url"):
+                            dl_url = str(fresh["download_url"])
+                            dl_sha = str(fresh.get("sha256") or "")
+                    except Exception:
+                        pass
                 job_queue.update(job["job_id"], status="downloading", percent=5.0, detail=f"Downloading {title}...")
                 zip_path = stage_root / "bundle.zip"
-                _download_zip_to(job["job_id"], source_url, zip_path, expected_sha, proxy)
+                _download_zip_to(job["job_id"], dl_url, zip_path, dl_sha, proxy)
                 job_queue.update(job["job_id"], status="extracting", percent=45.0, detail="Extracting module archive...")
                 extracted = stage_root / "ext"
                 _safe_extract_zip(zip_path, extracted)

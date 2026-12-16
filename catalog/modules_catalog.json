@@ -1,6 +1,6 @@
 {
   "schema_version": "fstudio.modules_catalog.v1",
-  "release_base_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest",
+  "release_base_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest",
   "modules": [
     {
       "schema_version": "fstudio.module.v1",
@@ -15,8 +15,8 @@
       "order": 10,
       "requires_gpu": false,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/script_editor.zip",
-      "sha256": "02eee87cdc2cd708dd9477a184cd74bb27a9953232ba3c012eb492d463740b89",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/script_editor.zip",
+      "sha256": "9788ffb71d8bbacf808931965d1ef36db6f1fdc19551825b86d772bd1242d959",
       "ui_slots": {
         "sidebar": {
           "label": "Script Editor",
@@ -61,8 +61,8 @@
       "order": 20,
       "requires_gpu": false,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/video_to_audio.zip",
-      "sha256": "930d4326d1c8e8735c6beb9a4eea03e4cf198ea64bec922ad455c66a99c3f381",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/video_to_audio.zip",
+      "sha256": "eaa63d2e57c57bb2bd59f4d70a985ff4f0e98d4c7946cf82ea37137921e21dc1",
       "ui_slots": {
         "sidebar": {
           "label": "Video \u2192 Audio",
@@ -117,8 +117,8 @@
       "order": 30,
       "requires_gpu": false,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/global_inbox.zip",
-      "sha256": "6cdb0f7fb550be2bb9ebca8c5144d1631884175c089c173bfed8ab91ba4b12ec",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/global_inbox.zip",
+      "sha256": "70ff9758b66a9a29aa912b058a953c629f11013eca62fdacfdcf251b9b9e366c",
       "ui_slots": {
         "sidebar": {
           "label": "Global Downloads",
@@ -164,8 +164,8 @@
       "order": 40,
       "requires_gpu": false,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/downloader.zip",
-      "sha256": "6c93becb4fe18f50ccee63067bf4d1d84f288c08f39411f29ff5c7b73d68a826",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/downloader.zip",
+      "sha256": "2e9af1db7b859c901461d50e039abf46fd6547a7fdadc4b564ef292059b738a5",
       "ui_slots": {
         "sidebar": {
           "label": "URL Downloader",
@@ -218,8 +218,8 @@
       "order": 50,
       "requires_gpu": false,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/subtitles.zip",
-      "sha256": "2742426f046de7a4973cdf82d00d354965e5dc891e9c5864fa011f9e77fa2886",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/subtitles.zip",
+      "sha256": "4ea0f67e34cf91bc5909c28bfca9b81f64e5fab99d09935bc8ab47233f1ad26c",
       "ui_slots": {
         "sidebar": {
           "label": "Subtitle Studio",
@@ -304,8 +304,8 @@
       "order": 60,
       "requires_gpu": true,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/voice.zip",
-      "sha256": "0289c21f560666cffb3a9a34e1001443e51b74c6e9e07ca515d5f2493436926c",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/voice.zip",
+      "sha256": "1b011e8f927932f6f9ccf6229bb0d471c996141156e6bd206c9df1c85fa094ec",
       "ui_slots": {
         "sidebar": {
           "label": "Voice Studio",
@@ -358,8 +358,8 @@
       "order": 70,
       "requires_gpu": false,
       "min_core_version": "0.3.0",
-      "download_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest/ai_chat.zip",
-      "sha256": "2a5c76342b6ec3317561332181979914a420e2504d5db0d72e08d474612ca0ce",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/ai_chat.zip",
+      "sha256": "97a5589a5608624a3537c8d8bbd1b9ffd8c4a62bacd66e1ac49af81ebece216f",
       "ui_slots": {
         "sidebar": {
           "label": "AI Script Agent",

@@ -16,7 +16,7 @@ from backend.app.shared.gpu_detect import probe_nvidia_gpu
 from .model_scanner import path_size_bytes
 
 DEFAULT_REMOTE_CATALOG_URL = (
-    "https://raw.githubusercontent.com/badshafaisal/Fstudio/main/catalog/modules_catalog.json"
+    "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/modules_catalog.json"
 )
 
 

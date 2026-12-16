@@ -19,6 +19,7 @@ export function useStudioManager({ open, onModulesChanged, onNotify }) {
   const [busyAction, setBusyAction] = useState('')
   const [error, setError] = useState('')
   const prevDoneRef = useRef(new Set())
+  const syncedCatalogOnceRef = useRef(false)
 
   const loadModules = useCallback(async () => {
     const data = await apiFetch('/api/manager/modules')
@@ -91,8 +92,15 @@ export function useStudioManager({ open, onModulesChanged, onNotify }) {
   }, [loadModules, loadModels, loadStorage])
 
   useEffect(() => {
-    if (open) refreshAll()
-  }, [open, refreshAll])
+    if (!open) return
+    refreshAll()
+    if (!syncedCatalogOnceRef.current) {
+      syncedCatalogOnceRef.current = true
+      apiFetch('/api/manager/modules/refresh-catalog', { method: 'POST' })
+        .then(() => loadModules())
+        .catch(() => {})
+    }
+  }, [open, refreshAll, loadModules])
 
   const activeJobs = useMemo(
     () => jobs.filter((j) => ACTIVE_JOB_STATES.has(j.status)),

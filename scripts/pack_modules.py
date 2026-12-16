@@ -43,15 +43,17 @@ def pack_one(mod_dir: Path) -> tuple[dict, Path, str, float]:
         out_zip.unlink()
 
     file_count = 0
-    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-        for file_path in sorted(mod_dir.rglob("*")):
+    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for file_path in sorted(mod_dir.rglob("*"), key=lambda p: p.as_posix()):
             if not file_path.is_file():
                 continue
             rel = file_path.relative_to(mod_dir)
             if should_skip(rel):
                 continue
-            arcname = f"{mod_id}/{rel.as_posix()}"
-            zf.write(file_path, arcname)
+            zi = zipfile.ZipInfo(filename=f"{mod_id}/{rel.as_posix()}", date_time=(2026, 1, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.external_attr = 0o644 << 16
+            zf.writestr(zi, file_path.read_bytes(), compresslevel=9)
             file_count += 1
 
     sha = hashlib.sha256(out_zip.read_bytes()).hexdigest()
@@ -67,11 +69,11 @@ def update_catalog(results: list[tuple[dict, Path, str, float]]) -> None:
         CATALOG_FILE.parent.mkdir(parents=True, exist_ok=True)
         data = {
             "schema_version": "fstudio.modules_catalog.v1",
-            "release_base_url": "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest",
+            "release_base_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest",
             "modules": [],
         }
 
-    base_url = str(data.get("release_base_url") or "https://github.com/badshafaisal/Fstudio/releases/download/modules-latest").rstrip("/")
+    base_url = str(data.get("release_base_url") or "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest").rstrip("/")
     by_id = {str(m["id"]): m for m in data.get("modules") or [] if isinstance(m, dict) and m.get("id")}
 
     for manifest, _zip, sha, size_mb in results:
