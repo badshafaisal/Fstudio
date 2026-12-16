@@ -18,7 +18,17 @@ from typing import Any
 
 _TERMINAL_STATES = {"completed", "error", "cancelled"}
 _DOWNLOAD_STATES = {"downloading", "installing", "extracting", "migrating"}
-_WORK_STATES = {"generating", "transcribing", "rendering", "exporting", "converting", "mastering"}
+_WORK_STATES = {
+    "generating",
+    "transcribing",
+    "rendering",
+    "exporting",
+    "converting",
+    "compressing",
+    "verifying",
+    "waiting",
+    "mastering",
+}
 _SPINNER = ("⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏")
 
 _NS_LABELS = {
@@ -27,7 +37,8 @@ _NS_LABELS = {
     "voice": "voice-pro",
     "subtitles": "subtitles",
     "downloader": "download",
-    "video_to_audio": "audio",
+    "video_to_audio": "video",
+    "tools": "video",
     "ai_chat": "ai-chat",
 }
 

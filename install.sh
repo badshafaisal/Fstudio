@@ -78,29 +78,10 @@ if [ ! -x "$NODE_BIN" ]; then
     rm -f "$ROOT_DIR/cache/tmp/$NODE_ARCHIVE"
 fi
 
-# Auto-download portable FFmpeg & FFprobe inside runtime/ffmpeg
+# Auto-download pinned, SHA-256-verified portable FFmpeg & FFprobe inside runtime/ffmpeg
 FFMPEG_DIR="$ROOT_DIR/runtime/ffmpeg"
-if [ ! -x "$FFMPEG_DIR/ffmpeg" ] || [ ! -x "$FFMPEG_DIR/ffprobe" ]; then
-    ARCH="$(uname -m)"
-    case "$ARCH" in
-        x86_64) FFMPEG_ARCH="linux64" ;;
-        aarch64|arm64) FFMPEG_ARCH="linuxarm64" ;;
-        *) echo "Unsupported CPU architecture for FFmpeg: $ARCH"; exit 1 ;;
-    esac
-
-    echo "Downloading portable FFmpeg & FFprobe ($FFMPEG_ARCH)..."
-    FFMPEG_ARCHIVE="$ROOT_DIR/cache/tmp/ffmpeg.tar.xz"
-    FFMPEG_EXTRACT="$ROOT_DIR/cache/tmp/ffmpeg_extract"
-    FFMPEG_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-${FFMPEG_ARCH}-gpl.tar.xz"
-
-    rm -rf "$FFMPEG_ARCHIVE" "$FFMPEG_EXTRACT"
-    mkdir -p "$FFMPEG_DIR" "$FFMPEG_EXTRACT"
-    curl -fsSL "$FFMPEG_URL" -o "$FFMPEG_ARCHIVE"
-    tar -xJf "$FFMPEG_ARCHIVE" -C "$FFMPEG_EXTRACT"
-    find "$FFMPEG_EXTRACT" -type f \( -name "ffmpeg" -o -name "ffprobe" \) -exec cp {} "$FFMPEG_DIR/" \;
-    chmod +x "$FFMPEG_DIR/ffmpeg" "$FFMPEG_DIR/ffprobe"
-    rm -rf "$FFMPEG_ARCHIVE" "$FFMPEG_EXTRACT"
-fi
+echo "Checking portable FFmpeg & FFprobe..."
+"$ROOT_DIR/runtime/venv/bin/python" "$ROOT_DIR/scripts/fetch_ffmpeg.py"
 
 # Put portable Node.js and FFmpeg first in PATH
 export PATH="$NODE_DIR/bin:$FFMPEG_DIR:$PATH"

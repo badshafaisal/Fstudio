@@ -74,16 +74,11 @@ if not exist "%NODE_DIR%\node.exe" (
     if errorlevel 1 goto fail
 )
 
-:: Auto-download portable FFmpeg & FFprobe inside runtime\ffmpeg
+:: Auto-download pinned, SHA-256-verified portable FFmpeg & FFprobe inside runtime\ffmpeg
 set "FFMPEG_DIR=%ROOT_DIR%\runtime\ffmpeg"
-set "NEED_FFMPEG=0"
-if not exist "%FFMPEG_DIR%\ffmpeg.exe" set "NEED_FFMPEG=1"
-if not exist "%FFMPEG_DIR%\ffprobe.exe" set "NEED_FFMPEG=1"
-if "%NEED_FFMPEG%"=="1" (
-    echo Downloading portable FFmpeg and FFprobe...
-    powershell -ExecutionPolicy ByPass -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; $tmp='%ROOT_DIR%\cache\tmp'; $dest='%FFMPEG_DIR%'; $zip=Join-Path $tmp 'ffmpeg.zip'; $ext=Join-Path $tmp 'ffmpeg_extract'; if (Test-Path $ext) { Remove-Item $ext -Recurse -Force }; New-Item -ItemType Directory -Path $dest -Force | Out-Null; Invoke-WebRequest -Uri 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip' -OutFile $zip; Expand-Archive -Path $zip -DestinationPath $ext -Force; Get-ChildItem -Path $ext -Recurse -Include ffmpeg.exe,ffprobe.exe | Copy-Item -Destination $dest -Force; Remove-Item $zip -Force; Remove-Item $ext -Recurse -Force"
-    if errorlevel 1 goto fail
-)
+echo Checking portable FFmpeg and FFprobe...
+"%ROOT_DIR%\runtime\venv\Scripts\python.exe" "%ROOT_DIR%\scripts\fetch_ffmpeg.py"
+if errorlevel 1 goto fail
 
 :: Put portable Node.js and FFmpeg first in PATH
 set "PATH=%NODE_DIR%;%FFMPEG_DIR%;%PATH%"

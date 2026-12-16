@@ -1,0 +1,205 @@
+name: Build & Publish Portable FFmpeg Runtime
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag in this repo (match catalog/runtime_manifest.json)"
+        required: true
+        default: "runtime-ffmpeg-v1"
+        type: string
+      ffmpeg_branch:
+        description: "FFmpeg release branch to build (7.1+ recommended for setparams alpha_mode)"
+        required: true
+        default: "7.1"
+        type: choice
+        options:
+          - "7.1"
+          - "8.0"
+      nv_codec_headers_ref:
+        description: "FFmpeg/nv-codec-headers tag (n12.2.72.0 = driver 550+; n12.1.14.0 = driver 530+; n13.0.19.0 = driver 570+)"
+        required: true
+        default: "n12.2.72.0"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-ffmpeg:
+    name: Build ${{ matrix.target }} (FFmpeg ${{ inputs.ffmpeg_branch }} + ${{ inputs.nv_codec_headers_ref }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux64
+            ext: tar.xz
+            bin_ext: ""
+          - target: win64
+            ext: zip
+            bin_ext: ".exe"
+          - target: linuxarm64
+            ext: tar.xz
+            bin_ext: ""
+
+    steps:
+      - name: Free runner disk space for static FFmpeg build
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h
+
+      - name: Clone BtbN/FFmpeg-Builds
+        run: |
+          git clone --depth 1 https://github.com/BtbN/FFmpeg-Builds.git ffbuild
+          git -C ffbuild rev-parse HEAD > btbn_commit.txt
+
+      - name: Pin nv-codec-headers to ${{ inputs.nv_codec_headers_ref }}
+        env:
+          NV_REF: ${{ inputs.nv_codec_headers_ref }}
+        run: |
+          set -euo pipefail
+          # Resolve tag (dereferencing annotated tag ^{}) to an immutable 40-char commit SHA
+          COMMIT="$(git ls-remote https://github.com/FFmpeg/nv-codec-headers.git "refs/tags/${NV_REF}^{}" | awk '{print $1}')"
+          if [ -z "$COMMIT" ]; then
+            COMMIT="$(git ls-remote https://github.com/FFmpeg/nv-codec-headers.git "refs/tags/${NV_REF}" | awk '{print $1}')"
+          fi
+          if [ -z "$COMMIT" ]; then
+            echo "ERROR: Could not resolve nv-codec-headers ref '${NV_REF}'"
+            exit 1
+          fi
+          echo "Resolved nv-codec-headers ${NV_REF} -> ${COMMIT}"
+          echo "$COMMIT" > nv_commit.txt
+
+          NV_SCRIPTS="$(find ffbuild -path '*/scripts.d/*ffnvcodec*.sh' -type f)"
+          if [ -z "$NV_SCRIPTS" ]; then
+            echo "ERROR: Could not find ffnvcodec script inside BtbN/FFmpeg-Builds"
+            exit 1
+          fi
+          for f in $NV_SCRIPTS; do
+            echo "Patching $f ..."
+            sed -i -E "s|^SCRIPT_COMMIT=.*|SCRIPT_COMMIT=\"${COMMIT}\"|" "$f"
+            grep -q "$COMMIT" "$f" || { echo "ERROR: SCRIPT_COMMIT not updated in $f"; exit 1; }
+            if grep -q '^SCRIPT_BRANCH=' "$f"; then
+              sed -i -E "s|^SCRIPT_BRANCH=.*|SCRIPT_BRANCH=\"${NV_REF}\"|" "$f"
+            fi
+            cat "$f"
+          done
+
+      - name: Build Docker base & FFmpeg ${{ matrix.target }}
+        working-directory: ffbuild
+        env:
+          TARGET: ${{ matrix.target }}
+          BRANCH: ${{ inputs.ffmpeg_branch }}
+        run: |
+          set -euo pipefail
+          ./makeimage.sh "$TARGET" gpl "$BRANCH"
+          ./build.sh "$TARGET" gpl "$BRANCH"
+          ls -lh artifacts/
+
+      - name: Smoke-test & repack slim GPLv3-compliant archive
+        env:
+          TARGET: ${{ matrix.target }}
+          EXT: ${{ matrix.ext }}
+          BIN_EXT: ${{ matrix.bin_ext }}
+          BRANCH: ${{ inputs.ffmpeg_branch }}
+          NV_REF: ${{ inputs.nv_codec_headers_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p unpack stage out
+          ART="$(find ffbuild/artifacts -maxdepth 1 -type f \( -name '*.tar.xz' -o -name '*.zip' \) | head -n 1)"
+          if [ -z "$ART" ]; then
+            echo "ERROR: No artifact archive produced by build.sh"
+            exit 1
+          fi
+          echo "Unpacking $ART ..."
+          if [ "$EXT" = "zip" ]; then
+            unzip -q "$ART" -d unpack
+          else
+            tar -xJf "$ART" -C unpack
+          fi
+
+          FFMPEG_BIN="$(find unpack -type f -name "ffmpeg${BIN_EXT}" | head -n 1)"
+          FFPROBE_BIN="$(find unpack -type f -name "ffprobe${BIN_EXT}" | head -n 1)"
+          test -f "$FFMPEG_BIN"
+          test -f "$FFPROBE_BIN"
+          cp "$FFMPEG_BIN" "stage/ffmpeg${BIN_EXT}"
+          cp "$FFPROBE_BIN" "stage/ffprobe${BIN_EXT}"
+          if [ -z "$BIN_EXT" ]; then
+            chmod +x stage/ffmpeg stage/ffprobe
+          fi
+
+          if [ "$TARGET" = "linux64" ]; then
+            ./stage/ffmpeg -version | head -n 3
+            ENC_OUT="$(./stage/ffmpeg -hide_banner -encoders)"
+            for req in libx264 libx265 h264_nvenc hevc_nvenc libvpx-vp9 dnxhd qtrle png prores_ks aac libopus pcm_s16le; do
+              echo "$ENC_OUT" | grep -qE "\b${req}\b" || { echo "MISSING ENCODER: $req"; exit 1; }
+            done
+            ./stage/ffmpeg -hide_banner -filters | grep -qE '\bsetparams\b' || { echo "MISSING setparams filter"; exit 1; }
+            ./stage/ffmpeg -hide_banner -filters | grep -qE '\bass\b' || { echo "MISSING libass filter"; exit 1; }
+            echo "linux64 smoke test passed!"
+          fi
+
+          # GPLv3 license & build provenance notice
+          LICENSE_SRC="$(find unpack -maxdepth 3 -type f -iname 'LICENSE*' | head -n 1 || true)"
+          if [ -n "$LICENSE_SRC" ]; then
+            cp "$LICENSE_SRC" stage/LICENSE.GPLv3.txt
+          fi
+          {
+            echo "Fstudio Portable FFmpeg Runtime"
+            echo "Built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Target: ${TARGET}"
+            echo "FFmpeg Branch: ${BRANCH}"
+            echo "nv-codec-headers: ${NV_REF} ($(cat nv_commit.txt))"
+            echo "BtbN/FFmpeg-Builds commit: $(cat btbn_commit.txt)"
+            echo "Source & GPLv3 compliance: https://github.com/FFmpeg/FFmpeg (branch release/${BRANCH}) and https://github.com/${REPO}"
+          } > stage/FFMPEG_BUILD_INFO.txt
+
+          OUT_NAME="ffmpeg-fstudio-${TARGET}-gpl.${EXT}"
+          if [ "$EXT" = "zip" ]; then
+            (cd stage && zip -q -9 "../out/${OUT_NAME}" ./*)
+          else
+            tar -cJf "out/${OUT_NAME}" -C stage .
+          fi
+          ls -lh "out/${OUT_NAME}"
+
+      - name: Upload built archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-${{ matrix.target }}
+          path: out/*
+          retention-days: 3
+
+  publish-release:
+    name: Publish ${{ inputs.release_tag }}
+    needs: build-ffmpeg
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ffmpeg-*
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: dist
+        run: |
+          sha256sum ffmpeg-fstudio-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish immutable GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag }}
+          BRANCH: ${{ inputs.ffmpeg_branch }}
+          NV_REF: ${{ inputs.nv_codec_headers_ref }}
+        run: |
+          NOTES="Pinned portable GPLv3 FFmpeg ${BRANCH} + FFprobe static builds for Fstudio, compiled with nv-codec-headers ${NV_REF} so GPU NVENC works across NVIDIA driver branches (including 550+, 570+, 580+, 610+ and newer)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "Fstudio Portable FFmpeg (${TAG})" --notes "$NOTES"
+          fi

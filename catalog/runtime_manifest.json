@@ -1,0 +1,25 @@
+{
+  "schema_version": "fstudio.runtime_manifest.v1",
+  "ffmpeg": {
+    "tag": "runtime-ffmpeg-v1",
+    "ffmpeg_branch": "7.1",
+    "nv_codec_headers": "n12.2.72.0",
+    "min_nvidia_driver": "550+ (Linux) / 551+ (Windows)",
+    "release_repo": "badshafaisal/Fstudio",
+    "checksums_file": "SHA256SUMS.txt",
+    "assets": {
+      "linux64": {
+        "filename": "ffmpeg-fstudio-linux64-gpl.tar.xz",
+        "sha256": ""
+      },
+      "linuxarm64": {
+        "filename": "ffmpeg-fstudio-linuxarm64-gpl.tar.xz",
+        "sha256": ""
+      },
+      "win64": {
+        "filename": "ffmpeg-fstudio-win64-gpl.zip",
+        "sha256": ""
+      }
+    }
+  }
+}

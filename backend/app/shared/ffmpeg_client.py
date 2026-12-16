@@ -8,6 +8,7 @@ import threading
 from typing import Callable
 from backend.app.core.config import settings
 from backend.app.core.job_queue import terminate_subprocess
+from backend.app.shared.ffmpeg_nvenc import resolve_nvenc_ffmpeg_exe
 from backend.app.shared.gpu_detect import active_compute_device
 
 _PREVIEW_LOCKS_GUARD = threading.Lock()
@@ -318,6 +319,14 @@ def ensure_preview_mp4(target: Path, rel_posix: str, auto_build: bool = True) ->
     return preview_file if preview_file.is_file() else None
 
 
+_DNXHR_MODE_PROFILES: dict[str, str] = {
+    "davinci_dnxhr_lb": "dnxhr_lb",
+    "davinci_dnxhr": "dnxhr_sq",
+    "davinci_dnxhr_sq": "dnxhr_sq",
+    "davinci_dnxhr_hq": "dnxhr_hq",
+}
+
+
 def run_ffmpeg_convert(
     src_file: Path,
     dest_file: Path,
@@ -331,17 +340,22 @@ def run_ffmpeg_convert(
     """Convert media with portable FFmpeg supporting GPU NVENC + clean CPU fallback."""
     run_env = env or get_portable_env()
     ffmpeg_exe = resolve_ffmpeg_exe()
+    nvenc_exe = ""
+    if mode == "davinci_h264" and active_compute_device() == "cuda":
+        nvenc_exe, _ = resolve_nvenc_ffmpeg_exe(ffmpeg_exe, "h264_nvenc")
     duration = probe_duration_seconds(src_file, run_env)
 
     def build_cmd(use_nvenc: bool) -> list[str]:
-        base_cmd = [ffmpeg_exe, "-y", "-i", str(src_file)]
-        if mode == "davinci_dnxhr":
+        chosen_exe = nvenc_exe if (use_nvenc and nvenc_exe) else ffmpeg_exe
+        base_cmd = [chosen_exe, "-y", "-i", str(src_file)]
+        if mode in _DNXHR_MODE_PROFILES:
             codec_args = [
                 "-c:v", "dnxhd",
-                "-profile:v", "dnxhr_sq",
+                "-profile:v", _DNXHR_MODE_PROFILES[mode],
                 "-pix_fmt", "yuv422p",
                 "-c:a", "pcm_s16le",
                 "-ar", "48000",
+                "-movflags", "+faststart",
             ]
         elif mode == "davinci_h264":
             if use_nvenc:
@@ -409,7 +423,7 @@ def run_ffmpeg_convert(
             if on_proc:
                 on_proc(None)
 
-    use_gpu = mode == "davinci_h264" and active_compute_device() == "cuda"
+    use_gpu = bool(mode == "davinci_h264" and nvenc_exe)
     rc, err = execute(build_cmd(use_nvenc=use_gpu))
     cancelled = is_cancelled() if is_cancelled else False
     if rc != 0 and use_gpu and not cancelled:

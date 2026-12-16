@@ -1,9 +1,10 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import os
 import subprocess
 import threading
 import time
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 import uuid
 from .terminal_ui import terminal_ui
 
@@ -32,6 +33,7 @@ class JobQueue:
     def __init__(self, max_workers: int = 2, prefix: str = "fstudio-job") -> None:
         self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix=prefix)
         self._lock = threading.Lock()
+        self._heavy_lock = threading.Lock()
         self._jobs: dict[str, dict[str, Any]] = {}
         self._procs: dict[str, subprocess.Popen] = {}
         self._cancelled: set[str] = set()
@@ -133,6 +135,32 @@ class JobQueue:
             pass
         return snapshot
 
+    @contextmanager
+    def heavy_slot(
+        self,
+        job_id: str,
+        waiting_detail: str = "Waiting for another heavy GPU/CPU job to finish...",
+    ) -> Iterator[None]:
+        """Serialize heavy GPU/CPU jobs (encode/transcribe/render) while keeping waiting jobs cancellable."""
+        notified = False
+        acquired = False
+        try:
+            while not acquired:
+                if self.is_cancelled(job_id):
+                    raise InterruptedError("Cancelled while waiting in queue.")
+                if self._heavy_lock.acquire(timeout=0.25):
+                    acquired = True
+                    break
+                if not notified:
+                    notified = True
+                    self.update(job_id, status="waiting", detail=waiting_detail)
+            if self.is_cancelled(job_id):
+                raise InterruptedError("Cancelled.")
+            yield
+        finally:
+            if acquired:
+                self._heavy_lock.release()
+
     def clear_finished(self, namespace: str | None = None) -> int:
         removed = 0
         with self._lock:
@@ -148,4 +176,4 @@ class JobQueue:
         return removed
 
 
-job_queue = JobQueue(max_workers=2, prefix="fstudio-worker")
+job_queue = JobQueue(max_workers=3, prefix="fstudio-worker")
