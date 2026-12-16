@@ -1,17 +1,63 @@
 import { useCallback, useEffect, useState } from 'react'
-import { FileAudio, Subtitles } from 'lucide-react'
+import { Blocks } from 'lucide-react'
 import { API_URL, formatBytes, isProxyVideo, rawFileUrl } from '../../api/client.js'
+import { getModuleIcon } from '../../core/iconMap.js'
+import { useModuleRegistry } from '../../core/moduleRuntime.jsx'
+import ModuleSlot from '../../core/ModuleSlot.jsx'
 import { Badge, Button, FloatingWindow, MediaKindIcon } from '../../components/ui'
 import DaVinciPreviewPlayer from './DaVinciPreviewPlayer.jsx'
-import ScriptEditor from './ScriptEditor.jsx'
+
+function ReadOnlyTextPreview({ file, maximized, onOpenManager }) {
+  const [text, setText] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    setLoading(true)
+    setError('')
+    fetch(rawFileUrl(file))
+      .then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((content) => alive && setText(content))
+      .catch((err) => alive && setError(err.message || 'Could not load text'))
+      .finally(() => alive && setLoading(false))
+    return () => {
+      alive = false
+    }
+  }, [file])
+
+  return (
+    <div className={`flex flex-col bg-canvas ${maximized ? 'flex-1 min-h-0' : 'h-[420px]'}`}>
+      <div className="px-3.5 py-2 border-b border-line-subtle bg-panel flex items-center justify-between gap-2 text-[11px] text-ink-muted shrink-0">
+        <span>Read-only preview — install Script Editor to edit live.</span>
+        {onOpenManager && (
+          <Button size="xs" variant="subtle" icon={Blocks} onClick={onOpenManager}>
+            Install Script Editor
+          </Button>
+        )}
+      </div>
+      {loading ? (
+        <div className="flex-1 flex items-center justify-center text-xs text-ink-muted">Loading...</div>
+      ) : error ? (
+        <div className="flex-1 flex items-center justify-center text-xs text-danger">{error}</div>
+      ) : (
+        <pre className="flex-1 min-h-0 overflow-auto p-4 text-xs font-mono text-ink-2 whitespace-pre-wrap break-words leading-relaxed">
+          {text}
+        </pre>
+      )}
+    </div>
+  )
+}
 
 export default function FloatingPreviewModal({
   file,
   onClose,
   onSendToTool,
   onRefreshProjects,
+  onOpenManager,
   onNotify,
 }) {
+  const { previewActionsFor, textEditorModule } = useModuleRegistry()
   const [imgDims, setImgDims] = useState(null)
   const [mediaInfo, setMediaInfo] = useState(null)
   const [editorDirty, setEditorDirty] = useState(false)
@@ -48,6 +94,8 @@ export default function FloatingPreviewModal({
 
   const isInboxFile = file.source === 'inbox'
   const isTextEditable = !isInboxFile && (file.kind === 'text' || file.kind === 'subtitle')
+  const quickActions = !isInboxFile && onSendToTool ? previewActionsFor(file.kind) : []
+
   const mediaMetaLabel =
     mediaInfo && file.kind === 'video'
       ? [
@@ -82,10 +130,7 @@ export default function FloatingPreviewModal({
             </Badge>
           )}
           {editorDirty && (
-            <span
-              title="Unsaved changes"
-              className="w-2 h-2 rounded-full bg-warning shrink-0"
-            />
+            <span title="Unsaved changes" className="w-2 h-2 rounded-full bg-warning shrink-0" />
           )}
           {file.kind === 'video' && isProxyVideo(file) && (
             <Badge tone="purple" size="xs" className="shrink-0">
@@ -104,30 +149,24 @@ export default function FloatingPreviewModal({
         </>
       }
       headerActions={
-        !isInboxFile && (file.kind === 'video' || file.kind === 'audio') && onSendToTool ? (
+        quickActions.length > 0 ? (
           <>
-            {file.kind === 'video' && (
-              <Button
-                variant="secondary"
-                size="xs"
-                icon={FileAudio}
-                iconClassName="w-3 h-3 text-warning"
-                onClick={() => onSendToTool('video_to_audio', file)}
-                title="Send clip to Video → Audio Converter"
-              >
-                <span className="hidden sm:inline">Audio</span>
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              size="xs"
-              icon={Subtitles}
-              iconClassName="w-3 h-3 text-accent"
-              onClick={() => onSendToTool('subtitles', file)}
-              title="Open in Subtitle Studio"
-            >
-              <span className="hidden sm:inline">Subs</span>
-            </Button>
+            {quickActions.map((act) => {
+              const Icon = getModuleIcon(act.icon || act.module?.icon)
+              return (
+                <Button
+                  key={`${act.moduleId}:${act.id}`}
+                  variant="secondary"
+                  size="xs"
+                  icon={Icon}
+                  iconClassName={`w-3 h-3 ${act.module?.accent || 'text-accent'}`}
+                  onClick={() => onSendToTool(act.target_tool || act.moduleId, file)}
+                  title={`Open in ${act.module?.name || act.label}`}
+                >
+                  <span className="hidden sm:inline">{act.label}</span>
+                </Button>
+              )
+            })}
           </>
         ) : null
       }
@@ -140,6 +179,7 @@ export default function FloatingPreviewModal({
             maximized={maximized}
             onClose={handleRequestClose}
             onSendToTool={isInboxFile ? undefined : onSendToTool}
+            quickActions={quickActions}
           />
         ) : file.kind === 'image' ? (
           <div
@@ -184,16 +224,28 @@ export default function FloatingPreviewModal({
             />
           </div>
         ) : isTextEditable ? (
-          <ScriptEditor
-            key={file.path}
-            file={file}
-            maximized={maximized}
-            onSaved={() => {
-              if (onRefreshProjects) onRefreshProjects()
-            }}
-            onDirtyChange={setEditorDirty}
-            onNotify={onNotify}
-          />
+          textEditorModule ? (
+            <ModuleSlot
+              key={file.path}
+              module={textEditorModule}
+              exportName={textEditorModule.ui_slots.preview_text_editor}
+              onOpenManager={onOpenManager}
+              props={{
+                file,
+                maximized,
+                onSaved: () => onRefreshProjects?.(),
+                onDirtyChange: setEditorDirty,
+                onNotify,
+              }}
+            />
+          ) : (
+            <ReadOnlyTextPreview
+              key={file.path}
+              file={file}
+              maximized={maximized}
+              onOpenManager={onOpenManager}
+            />
+          )
         ) : (
           <div className="p-6 text-center space-y-2 bg-canvas">
             <div className="flex justify-center">

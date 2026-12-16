@@ -1,72 +1,50 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
   Check,
   Folder,
-  FolderDown,
   FolderOpen,
   FolderPlus,
   HardDrive,
-  KeyRound,
   Palette,
   RefreshCw,
   Settings,
-  Sparkles,
 } from 'lucide-react'
 import { API_URL } from '../../api/client.js'
-import {
-  Alert,
-  Button,
-  Checkbox,
-  IconButton,
-  Input,
-  Modal,
-  Select,
-  ThemeSwitcher,
-} from '../../components/ui'
+import { useModuleRegistry } from '../../core/moduleRuntime.jsx'
+import ModuleSlot from '../../core/ModuleSlot.jsx'
+import { Alert, Button, Checkbox, IconButton, Input, Modal, ThemeSwitcher } from '../../components/ui'
 
 export default function SettingsModal({ open, onClose, onSaved, theme, onChangeTheme }) {
+  const { settingsModules } = useModuleRegistry()
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [prefs, setPrefs] = useState(null)
   const [projectsInput, setProjectsInput] = useState('')
-  const [inboxInput, setInboxInput] = useState('')
   const [createIfMissing, setCreateIfMissing] = useState(true)
-  const [aiPrefs, setAiPrefs] = useState(null)
-  const [geminiKeyInput, setGeminiKeyInput] = useState('')
-  const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash')
-  const [geminiImageModel, setGeminiImageModel] = useState('gemini-2.5-flash-image')
   const [error, setError] = useState('')
 
-  // browserTarget: null | 'projects' | 'inbox'
-  const [browserTarget, setBrowserTarget] = useState(null)
+  // Reusable OS folder browser shared with dynamic module settings sections
+  const [browserState, setBrowserState] = useState(null) // { label, accent, onPick }
   const [browsing, setBrowsing] = useState(false)
   const [browseData, setBrowseData] = useState(null)
   const [browseError, setBrowseError] = useState('')
+
+  const saveHandlersRef = useRef(new Map())
+  const registerSaveHandler = useCallback((id, fn) => {
+    if (fn) saveHandlersRef.current.set(id, fn)
+    else saveHandlersRef.current.delete(id)
+  }, [])
 
   const loadPreferences = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      const [res, aiRes] = await Promise.all([
-        fetch(`${API_URL}/api/settings/preferences`),
-        fetch(`${API_URL}/api/ai/settings`).catch(() => null),
-      ])
+      const res = await fetch(`${API_URL}/api/settings/preferences`)
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Failed to load preferences')
       setPrefs(data)
       setProjectsInput(data.configured_projects_dir || data.projects_dir || '')
-      setInboxInput(data.configured_global_inbox_dir || data.global_inbox_dir || '')
-
-      if (aiRes && aiRes.ok) {
-        const aiData = await aiRes.json().catch(() => null)
-        if (aiData) {
-          setAiPrefs(aiData)
-          setGeminiKeyInput('')
-          setGeminiModel(aiData.default_model || 'gemini-2.5-flash')
-          setGeminiImageModel(aiData.image_model || 'gemini-2.5-flash-image')
-        }
-      }
     } catch (err) {
       setError(err.message)
     } finally {
@@ -92,33 +70,27 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
 
   useEffect(() => {
     if (open) {
-      setBrowserTarget(null)
+      setBrowserState(null)
       setBrowseError('')
       loadPreferences()
     }
   }, [open, loadPreferences])
 
-  const handleToggleBrowser = (target) => {
-    if (browserTarget === target) {
-      setBrowserTarget(null)
-      return
-    }
-    setBrowserTarget(target)
-    const startPath =
-      target === 'projects'
-        ? projectsInput || prefs?.projects_dir || ''
-        : inboxInput || prefs?.global_inbox_dir || ''
-    loadDirectory(startPath)
-  }
+  const openFolderBrowser = useCallback(
+    ({ key, label, accent = 'text-accent', startPath = '', onPick }) => {
+      setBrowserState((prev) => {
+        if (prev?.key === key) return null
+        loadDirectory(startPath)
+        return { key, label, accent, onPick }
+      })
+    },
+    [loadDirectory]
+  )
 
   const handleSelectBrowsedFolder = (folderPath) => {
     if (!folderPath) return
-    if (browserTarget === 'inbox') {
-      setInboxInput(folderPath)
-    } else {
-      setProjectsInput(folderPath)
-    }
-    setBrowserTarget(null)
+    browserState?.onPick?.(folderPath)
+    setBrowserState(null)
   }
 
   const handleCreateSubfolder = async () => {
@@ -139,8 +111,7 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Failed to create folder')
-      if (browserTarget === 'inbox') setInboxInput(data.path)
-      else setProjectsInput(data.path)
+      browserState?.onPick?.(data.path)
       await loadDirectory(data.path)
     } catch (err) {
       setBrowseError(err.message)
@@ -158,33 +129,18 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           projects_dir: projectsInput.trim(),
-          global_inbox_dir: inboxInput.trim(),
           create_if_missing: createIfMissing,
         }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.detail || 'Failed to save preferences')
 
-      // Save Gemini AI settings alongside storage preferences
-      const aiPayload = {
-        default_model: geminiModel,
-        image_model: geminiImageModel,
-      }
-      if (geminiKeyInput.trim()) {
-        aiPayload.gemini_api_key = geminiKeyInput.trim()
-      }
-      const aiSaveRes = await fetch(`${API_URL}/api/ai/settings`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(aiPayload),
-      })
-      if (!aiSaveRes.ok) {
-        const aiErr = await aiSaveRes.json().catch(() => ({}))
-        throw new Error(aiErr.detail || 'Failed to save Gemini AI settings')
+      for (const fn of saveHandlersRef.current.values()) {
+        await fn({ createIfMissing })
       }
 
       setPrefs(data)
-      if (onSaved) onSaved(data)
+      onSaved?.(data)
       onClose()
     } catch (err) {
       setError(err.message)
@@ -201,7 +157,7 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
             <div className="py-8 text-center text-xs text-ink-muted">Loading preferences...</div>
           ) : (
             <>
-              {/* 0. Appearance / Theme */}
+              {/* Appearance / Theme */}
               {onChangeTheme && (
                 <div className="pb-3.5 border-b border-line-subtle flex flex-wrap items-center justify-between gap-2">
                   <div className="space-y-0.5">
@@ -217,7 +173,7 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
                 </div>
               )}
 
-              {/* 1. Projects Storage Folder */}
+              {/* Projects Storage Folder */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-medium text-ink">Projects Storage Folder</label>
@@ -243,80 +199,32 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
                     className="flex-1 min-w-0"
                   />
                   <Button
-                    variant={browserTarget === 'projects' ? 'primary' : 'secondary'}
+                    variant={browserState?.key === 'projects' ? 'primary' : 'secondary'}
                     size="md"
                     icon={FolderOpen}
                     iconClassName="text-warning"
-                    onClick={() => handleToggleBrowser('projects')}
+                    onClick={() =>
+                      openFolderBrowser({
+                        key: 'projects',
+                        label: 'Projects Storage Folder',
+                        accent: 'text-accent',
+                        startPath: projectsInput || prefs?.projects_dir || '',
+                        onPick: setProjectsInput,
+                      })
+                    }
                     className="shrink-0"
                   >
-                    {browserTarget === 'projects' ? 'Hide' : 'Browse'}
+                    {browserState?.key === 'projects' ? 'Hide' : 'Browse'}
                   </Button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] text-ink-muted">Presets:</span>
-                  <Button
-                    variant="subtle"
-                    size="xs"
-                    onClick={() => setProjectsInput('../StudioOS_Projects')}
-                  >
+                  <Button variant="subtle" size="xs" onClick={() => setProjectsInput('../StudioOS_Projects')}>
                     Beside StudioOS (Default)
                   </Button>
                   <Button variant="subtle" size="xs" onClick={() => setProjectsInput('./projects')}>
                     Inside StudioOS
-                  </Button>
-                </div>
-              </div>
-
-              {/* 2. Global Downloads / Watch Folder */}
-              <div className="pt-3.5 border-t border-line-subtle space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-medium text-ink inline-flex items-center gap-1.5">
-                    <FolderDown className="w-3.5 h-3.5 text-info" />
-                    <span>Global Downloads / Watch Folder</span>
-                  </label>
-                  <span className="text-[11px] text-ink-muted">Shared across every project</span>
-                </div>
-
-                {prefs && (
-                  <div className="rounded-[var(--radius-xs)] border border-line-subtle bg-input px-2.5 py-1.5 text-[11px] text-ink-2 flex items-center gap-2">
-                    <span className="text-ink-muted shrink-0">Watching:</span>
-                    <span className="font-mono text-info truncate" title={prefs.global_inbox_dir}>
-                      {prefs.global_inbox_dir}
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex gap-2">
-                  <Input
-                    mono
-                    type="text"
-                    value={inboxInput}
-                    onChange={(e) => setInboxInput(e.target.value)}
-                    placeholder="e.g. ~/Downloads or D:\Downloads"
-                    className="flex-1 min-w-0"
-                  />
-                  <Button
-                    variant={browserTarget === 'inbox' ? 'info' : 'secondary'}
-                    size="md"
-                    icon={FolderOpen}
-                    iconClassName="text-info"
-                    onClick={() => handleToggleBrowser('inbox')}
-                    className="shrink-0"
-                  >
-                    {browserTarget === 'inbox' ? 'Hide' : 'Browse'}
-                  </Button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-ink-muted">Preset:</span>
-                  <Button
-                    variant="subtle"
-                    size="xs"
-                    onClick={() => setInboxInput(prefs?.default_downloads_dir || '')}
-                  >
-                    PC Downloads Folder (Auto)
                   </Button>
                 </div>
               </div>
@@ -327,84 +235,28 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
                 onChange={(e) => setCreateIfMissing(e.target.checked)}
               />
 
-              {/* 3. Gemini AI Agent Settings */}
-              <div className="pt-3.5 border-t border-line-subtle space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-medium text-ink inline-flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-pink" />
-                    <span>Gemini AI Assistant</span>
-                  </label>
-                  <span className="text-[11px] text-ink-muted">
-                    {aiPrefs?.has_gemini_key
-                      ? `Active (${aiPrefs.gemini_key_masked})`
-                      : 'Not configured'}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <KeyRound className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                  <Input
-                    mono
-                    type="password"
-                    value={geminiKeyInput}
-                    onChange={(e) => setGeminiKeyInput(e.target.value)}
-                    placeholder={
-                      aiPrefs?.has_gemini_key
-                        ? 'Enter new AIza... key to replace existing'
-                        : 'Paste Gemini API key (AIza...)'
-                    }
-                    className="flex-1 min-w-0"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <Select
-                    size="xs"
-                    value={geminiModel}
-                    onChange={(e) => setGeminiModel(e.target.value)}
-                    title="Default Gemini chat model"
-                  >
-                    {(aiPrefs?.models || [
-                      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Latest & Fast)' },
-                      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Fast & Multimodal)' },
-                      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Deep Reasoning)' },
-                    ]).map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </Select>
-
-                  <Select
-                    size="xs"
-                    value={geminiImageModel}
-                    onChange={(e) => setGeminiImageModel(e.target.value)}
-                    title="Default Gemini image generation model"
-                  >
-                    {(aiPrefs?.image_models || [
-                      { id: 'gemini-2.5-flash-image', label: 'Gemini 2.5 Flash Image (Nano Banana)' },
-                      { id: 'imagen-3.0-generate-002', label: 'Imagen 3.0' },
-                    ]).map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              </div>
+              {/* Dynamic Module Settings Sections (only rendered when that module is installed) */}
+              {settingsModules.map((mod) => (
+                <ModuleSlot
+                  key={mod.id}
+                  module={mod}
+                  exportName={mod.ui_slots.settings_section}
+                  props={{
+                    open,
+                    prefs,
+                    activeBrowserKey: browserState?.key || '',
+                    openFolderBrowser,
+                    registerSaveHandler: (fn) => registerSaveHandler(mod.id, fn),
+                  }}
+                />
+              ))}
 
               {/* Cross-Platform OS Folder Browser */}
-              {browserTarget && (
+              {browserState && (
                 <div className="rounded-[var(--radius-sm)] border border-line-subtle bg-input overflow-hidden studio-animate-deck">
-                  <div className="px-3 py-2 border-b border-line-subtle bg-panel text-[11px] text-ink-2 flex items-center justify-between">
-                    <span>
-                      Selecting:{' '}
-                      <strong className={browserTarget === 'inbox' ? 'text-info' : 'text-accent'}>
-                        {browserTarget === 'inbox'
-                          ? 'Global Downloads Folder'
-                          : 'Projects Storage Folder'}
-                      </strong>
-                    </span>
+                  <div className="px-3 py-2 border-b border-line-subtle bg-panel text-[11px] text-ink-2">
+                    Selecting:{' '}
+                    <strong className={browserState.accent}>{browserState.label}</strong>
                   </div>
 
                   {browseData?.quick_roots?.length > 0 && (
@@ -428,9 +280,7 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
                       <IconButton
                         variant="secondary"
                         size="xs"
-                        onClick={() =>
-                          browseData?.parent_path && loadDirectory(browseData.parent_path)
-                        }
+                        onClick={() => browseData?.parent_path && loadDirectory(browseData.parent_path)}
                         disabled={!browseData?.parent_path || browsing}
                         title="Parent folder"
                       >

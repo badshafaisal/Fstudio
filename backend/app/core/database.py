@@ -114,10 +114,30 @@ def _m003_subtitle_presets_v3(conn: sqlite3.Connection) -> None:
     )
 
 
+def _m004_studio_manager_tables(conn: sqlite3.Connection) -> None:
+    """Track installed modular tools, versions, and Python dependencies for safe uninstall."""
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS installed_modules (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            version TEXT NOT NULL DEFAULT '1.0.0',
+            enabled INTEGER NOT NULL DEFAULT 1,
+            source TEXT NOT NULL DEFAULT 'local',
+            python_env TEXT NOT NULL DEFAULT 'core',
+            python_packages_json TEXT NOT NULL DEFAULT '[]',
+            installed_at TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL DEFAULT ''
+        );
+        """
+    )
+
+
 MIGRATIONS: list[tuple[int, str, Callable[[sqlite3.Connection], None]]] = [
     (1, "initial_core_tables", _m001_initial_core_tables),
     (2, "ai_chat_tables", _m002_ai_chat_tables),
     (3, "subtitle_presets_v3", _m003_subtitle_presets_v3),
+    (4, "studio_manager_tables", _m004_studio_manager_tables),
 ]
 
 
@@ -191,6 +211,14 @@ def get_active_projects_dir() -> Path:
     if saved:
         return resolve_path_value(saved)
     return settings.resolved_projects_dir
+
+
+def get_active_models_dir() -> Path:
+    """Return active ComfyUI-style models root (SQLite preference override -> .env/default ./models)."""
+    saved = get_app_setting("models_root_dir", "").strip()
+    if saved:
+        return resolve_path_value(saved)
+    return settings.resolved_models_dir
 
 
 def get_default_downloads_dir() -> Path:

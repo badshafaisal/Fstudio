@@ -1,0 +1,359 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { API_URL, apiFetch } from '../../api/client.js'
+
+const ACTIVE_JOB_STATES = new Set([
+  'queued',
+  'running',
+  'downloading',
+  'installing',
+  'migrating',
+  'extracting',
+])
+
+export function useStudioManager({ open, onModulesChanged, onNotify }) {
+  const [modulesData, setModulesData] = useState(null)
+  const [modelsData, setModelsData] = useState(null)
+  const [storageData, setStorageData] = useState(null)
+  const [jobs, setJobs] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [busyAction, setBusyAction] = useState('')
+  const [error, setError] = useState('')
+  const prevDoneRef = useRef(new Set())
+
+  const loadModules = useCallback(async () => {
+    const data = await apiFetch('/api/manager/modules')
+    setModulesData(data)
+    return data
+  }, [])
+
+  const loadModels = useCallback(async () => {
+    const data = await apiFetch('/api/manager/models')
+    setModelsData(data)
+    return data
+  }, [])
+
+  const loadStorage = useCallback(async () => {
+    const data = await apiFetch('/api/manager/storage')
+    setStorageData(data)
+    return data
+  }, [])
+
+  const loadJobs = useCallback(async () => {
+    const data = await apiFetch('/api/manager/jobs')
+    const list = data.jobs || []
+    setJobs(list)
+    let modulesTouched = false
+    let modelsTouched = false
+    for (const j of list) {
+      if (j.status === 'completed' && !prevDoneRef.current.has(j.job_id)) {
+        prevDoneRef.current.add(j.job_id)
+        if (j.kind === 'module_install' || j.kind === 'module_uninstall') {
+          modulesTouched = true
+          onNotify?.(j.detail || `${j.title} finished`, 'success')
+        } else {
+          modelsTouched = true
+          onNotify?.(j.detail || `${j.title} finished`, 'success')
+        }
+      } else if (j.status === 'error' && !prevDoneRef.current.has(j.job_id)) {
+        prevDoneRef.current.add(j.job_id)
+        onNotify?.(j.error || `${j.title} failed`, 'error')
+      }
+    }
+    if (modulesTouched) {
+      Promise.all([loadModules(), loadModels(), loadStorage()]).catch(() => {})
+      onModulesChanged?.()
+    } else if (modelsTouched) {
+      Promise.all([loadModels(), loadStorage()]).catch(() => {})
+    }
+    return list
+  }, [loadModules, loadModels, loadStorage, onModulesChanged, onNotify])
+
+  const refreshAll = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const [, , , jobRes] = await Promise.all([
+        loadModules(),
+        loadModels(),
+        loadStorage(),
+        apiFetch('/api/manager/jobs'),
+      ])
+      const list = jobRes.jobs || []
+      for (const j of list) {
+        if (j.status === 'completed' || j.status === 'error') prevDoneRef.current.add(j.job_id)
+      }
+      setJobs(list)
+    } catch (err) {
+      setError(err.message || 'Failed to load Studio Manager data.')
+    } finally {
+      setLoading(false)
+    }
+  }, [loadModules, loadModels, loadStorage])
+
+  useEffect(() => {
+    if (open) refreshAll()
+  }, [open, refreshAll])
+
+  const activeJobs = useMemo(
+    () => jobs.filter((j) => ACTIVE_JOB_STATES.has(j.status)),
+    [jobs]
+  )
+
+  // Poll jobs every 1s only while Studio Manager is open and at least one job is active
+  useEffect(() => {
+    if (!open || activeJobs.length === 0) return
+    const timer = setInterval(() => {
+      loadJobs().catch(() => {})
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [open, activeJobs.length, loadJobs])
+
+  const runAction = useCallback(
+    async (key, fn, successMsg = '') => {
+      setBusyAction(key)
+      setError('')
+      try {
+        const res = await fn()
+        if (successMsg) onNotify?.(successMsg, 'success')
+        return res
+      } catch (err) {
+        const msg = err.message || 'Operation failed'
+        setError(msg)
+        onNotify?.(msg, 'error')
+        throw err
+      } finally {
+        setBusyAction('')
+      }
+    },
+    [onNotify]
+  )
+
+  const installModule = useCallback(
+    (payload) =>
+      runAction(`install:${payload.module_id}`, async () => {
+        const job = await apiFetch('/api/manager/modules/install', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        await loadJobs()
+        return job
+      }),
+    [runAction, loadJobs]
+  )
+
+  const uploadModuleZip = useCallback(
+    (file) =>
+      runAction('upload_module', async () => {
+        const form = new FormData()
+        form.append('file', file)
+        const res = await fetch(`${API_URL}/api/manager/modules/install-upload`, {
+          method: 'POST',
+          body: form,
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.detail || `Upload failed (${res.status})`)
+        await loadJobs()
+        return data
+      }),
+    [runAction, loadJobs]
+  )
+
+  const uninstallModule = useCallback(
+    (payload) =>
+      runAction(`uninstall:${payload.module_id}`, async () => {
+        const job = await apiFetch('/api/manager/modules/uninstall', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        await loadJobs()
+        return job
+      }),
+    [runAction, loadJobs]
+  )
+
+  const toggleModule = useCallback(
+    (module_id, enabled) =>
+      runAction(`toggle:${module_id}`, async () => {
+        await apiFetch('/api/manager/modules/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ module_id, enabled }),
+        })
+        await loadModules()
+        onModulesChanged?.()
+      }),
+    [runAction, loadModules, onModulesChanged]
+  )
+
+  const refreshCatalog = useCallback(
+    () =>
+      runAction(
+        'refresh_catalog',
+        async () => {
+          const res = await apiFetch('/api/manager/modules/refresh-catalog', { method: 'POST' })
+          await loadModules()
+          return res
+        },
+        'Module catalog refreshed'
+      ),
+    [runAction, loadModules]
+  )
+
+  const installModel = useCallback(
+    (model_id, opts = {}) =>
+      runAction(`model_install:${model_id}`, async () => {
+        const job = await apiFetch('/api/manager/models/install', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model_id, ...opts }),
+        })
+        await loadJobs()
+        return job
+      }),
+    [runAction, loadJobs]
+  )
+
+  const importExternalModel = useCallback(
+    (payload) =>
+      runAction('model_import', async () => {
+        const job = await apiFetch('/api/manager/models/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        await loadJobs()
+        return job
+      }),
+    [runAction, loadJobs]
+  )
+
+  const deleteModel = useCallback(
+    (category, folder_name) =>
+      runAction(
+        `model_del:${category}/${folder_name}`,
+        async () => {
+          const res = await apiFetch('/api/manager/models/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ category, folder_name }),
+          })
+          await Promise.all([loadModels(), loadStorage()])
+          return res
+        },
+        `Deleted ${folder_name}`
+      ),
+    [runAction, loadModels, loadStorage]
+  )
+
+  const migrateLegacyModels = useCallback(
+    () =>
+      runAction('migrate_legacy', async () => {
+        const res = await apiFetch('/api/manager/models/migrate-legacy', { method: 'POST' })
+        await loadJobs()
+        return res
+      }),
+    [runAction, loadJobs]
+  )
+
+  const setModelsDirectory = useCallback(
+    (path) =>
+      runAction(
+        'set_models_dir',
+        async () => {
+          const res = await apiFetch('/api/manager/models/directory', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path }),
+          })
+          await Promise.all([loadModels(), loadStorage()])
+          return res
+        },
+        'Models folder updated'
+      ),
+    [runAction, loadModels, loadStorage]
+  )
+
+  const openFolder = useCallback(
+    (scope, category = '', folder_name = '') =>
+      runAction(`open:${scope}`, () =>
+        apiFetch('/api/manager/open-folder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scope, category, folder_name }),
+        })
+      ),
+    [runAction]
+  )
+
+  const clearCaches = useCallback(
+    (targets) =>
+      runAction(
+        'clear_cache',
+        async () => {
+          const res = await apiFetch('/api/manager/storage/clear', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ targets }),
+          })
+          await Promise.all([loadStorage(), loadModels()])
+          return res
+        },
+        'Selected caches cleared'
+      ),
+    [runAction, loadStorage, loadModels]
+  )
+
+  const cancelJob = useCallback(
+    async (job_id) => {
+      await apiFetch(`/api/manager/jobs/cancel/${encodeURIComponent(job_id)}`, { method: 'POST' })
+      await loadJobs()
+    },
+    [loadJobs]
+  )
+
+  const clearJobs = useCallback(async () => {
+    await apiFetch('/api/manager/jobs/clear', { method: 'DELETE' })
+    await loadJobs()
+  }, [loadJobs])
+
+  const restartBackend = useCallback(
+    () =>
+      runAction('restart', async () => {
+        await apiFetch('/api/manager/restart', { method: 'POST' })
+        onNotify?.('Restarting StudioOS backend...', 'info')
+        setTimeout(() => window.location.reload(), 2500)
+      }),
+    [runAction, onNotify]
+  )
+
+  return {
+    modulesData,
+    modelsData,
+    storageData,
+    jobs,
+    activeJobs,
+    loading,
+    busyAction,
+    error,
+    setError,
+    refreshAll,
+    loadModels,
+    installModule,
+    uploadModuleZip,
+    uninstallModule,
+    toggleModule,
+    refreshCatalog,
+    installModel,
+    importExternalModel,
+    deleteModel,
+    migrateLegacyModels,
+    setModelsDirectory,
+    openFolder,
+    clearCaches,
+    cancelJob,
+    clearJobs,
+    restartBackend,
+  }
+}

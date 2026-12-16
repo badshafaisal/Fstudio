@@ -4,7 +4,7 @@ export default function StatusBar({
   currentProject,
   activeFolder,
   projectsRoot,
-  activeDownloadJobs,
+  activeJobCount = 0,
   health,
 }) {
   const folderCount = (currentProject?.children || []).filter((c) => c.type === 'folder').length
@@ -30,11 +30,11 @@ export default function StatusBar({
       </div>
 
       <div className="flex items-center gap-3 shrink-0">
-        {activeDownloadJobs.length > 0 && (
+        {activeJobCount > 0 && (
           <span className="inline-flex items-center gap-1.5 text-info">
             <Loader2 className="w-3 h-3 animate-spin" />
             <span>
-              {activeDownloadJobs.length} background {activeDownloadJobs.length === 1 ? 'job' : 'jobs'}
+              {activeJobCount} background {activeJobCount === 1 ? 'job' : 'jobs'}
             </span>
           </span>
         )}

@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useModuleRegistry } from '../../core/moduleRuntime.jsx'
+import ModuleSlot from '../../core/ModuleSlot.jsx'
 import { ResizeHandle } from '../../components/ui'
-import AiChatDrawer from '../ai-chat/AiChatDrawer.jsx'
 import ToolDropDeck from '../tools/ToolDropDeck.jsx'
 import FloatingPreviewModal from '../editor/FloatingPreviewModal.jsx'
 import MediaGallery from './MediaGallery.jsx'
 
 const HEIGHT_STORAGE_KEY = 'studioos:tool-pane-heights:v1'
-const AI_WIDTH_STORAGE_KEY = 'studioos:ai-drawer-width:v1'
+const DRAWER_WIDTH_STORAGE_KEY = 'studioos:right-drawer-width:v1'
 const MIN_TOOL_HEIGHT = 96
-const MIN_AI_WIDTH = 280
-const DEFAULT_AI_WIDTH = 380
+const MIN_DRAWER_WIDTH = 280
+const DEFAULT_DRAWER_WIDTH = 380
 
 function loadSavedHeights() {
   try {
@@ -21,20 +22,21 @@ function loadSavedHeights() {
   }
 }
 
-function loadSavedAiWidth() {
+function loadSavedDrawerWidth() {
   try {
-    const raw = localStorage.getItem(AI_WIDTH_STORAGE_KEY)
+    const raw = localStorage.getItem(DRAWER_WIDTH_STORAGE_KEY)
     const parsed = raw ? Number(raw) : NaN
-    return Number.isFinite(parsed) && parsed >= MIN_AI_WIDTH ? parsed : DEFAULT_AI_WIDTH
+    return Number.isFinite(parsed) && parsed >= MIN_DRAWER_WIDTH ? parsed : DEFAULT_DRAWER_WIDTH
   } catch {
-    return DEFAULT_AI_WIDTH
+    return DEFAULT_DRAWER_WIDTH
   }
 }
 
-function getDefaultToolHeight(toolId, workspaceHeight) {
-  if (toolId === 'global_inbox') {
-    const basis = workspaceHeight > 0 ? Math.round(workspaceHeight * 0.48) : 380
-    return Math.max(320, Math.min(500, basis))
+function getDefaultToolHeight(mod, workspaceHeight) {
+  const ratio = Number(mod?.ui_slots?.default_height_ratio || 0)
+  if (ratio > 0) {
+    const basis = workspaceHeight > 0 ? Math.round(workspaceHeight * ratio) : 380
+    return Math.max(260, Math.min(540, basis))
   }
   return null
 }
@@ -49,34 +51,35 @@ export default function ProjectWorkspace({
   setSelectedFile,
   activeTool,
   onSelectTool,
-  aiChatOpen = false,
-  onCloseAiChat,
-  aiSettingsVersion = 0,
+  rightDrawerOpen = false,
+  onCloseRightDrawer,
+  settingsVersion = 0,
   droppedFile,
   onDropFile,
-  downloadJobs,
-  onRefreshJobs,
   onRefreshProjects,
   onOpenSettings,
-  inboxVersion,
+  onOpenManager,
+  onReportJobs,
   onNotify,
 }) {
+  const { getModule, rightDrawerModule } = useModuleRegistry()
+  const activeMod = activeTool && activeTool !== 'media_bin' ? getModule(activeTool) : null
+  const hasActiveTool = Boolean(activeMod?.ui_slots?.deck)
+  const showRightDrawer = Boolean(rightDrawerOpen && rightDrawerModule?.ui_slots?.right_drawer)
+
   const splitRowRef = useRef(null)
   const mainRef = useRef(null)
   const toolPaneRef = useRef(null)
-  const aiPaneRef = useRef(null)
+  const drawerPaneRef = useRef(null)
 
   const [workspaceHeight, setWorkspaceHeight] = useState(0)
   const [splitRowWidth, setSplitRowWidth] = useState(0)
   const [savedHeights, setSavedHeights] = useState(loadSavedHeights)
   const [liveHeight, setLiveHeight] = useState(null)
 
-  const [aiWidth, setAiWidth] = useState(loadSavedAiWidth)
-  const aiWidthRef = useRef(aiWidth)
+  const [drawerWidth, setDrawerWidth] = useState(loadSavedDrawerWidth)
+  const drawerWidthRef = useRef(drawerWidth)
 
-  const hasActiveTool = activeTool && activeTool !== 'media_bin'
-
-  // Track workspace dimensions for accurate split clamping
   useEffect(() => {
     const rowEl = splitRowRef.current
     const mainEl = mainRef.current
@@ -91,7 +94,6 @@ export default function ProjectWorkspace({
     return () => observer.disconnect()
   }, [])
 
-  // Clear live height override when switching top tools
   useEffect(() => {
     setLiveHeight(null)
   }, [activeTool])
@@ -99,7 +101,7 @@ export default function ProjectWorkspace({
   const maxToolHeight =
     workspaceHeight > 0 ? Math.max(220, Math.round(workspaceHeight * 0.82)) : 680
 
-  const defaultHeight = getDefaultToolHeight(activeTool, workspaceHeight)
+  const defaultHeight = getDefaultToolHeight(activeMod, workspaceHeight)
   const storedHeight =
     typeof savedHeights[activeTool] === 'number' ? savedHeights[activeTool] : null
   const rawHeight = liveHeight ?? storedHeight ?? defaultHeight
@@ -111,11 +113,8 @@ export default function ProjectWorkspace({
       if (!activeTool || activeTool === 'media_bin') return
       setSavedHeights((prev) => {
         const next = { ...prev }
-        if (heightVal == null) {
-          delete next[activeTool]
-        } else {
-          next[activeTool] = Math.round(heightVal)
-        }
+        if (heightVal == null) delete next[activeTool]
+        else next[activeTool] = Math.round(heightVal)
         try {
           localStorage.setItem(HEIGHT_STORAGE_KEY, JSON.stringify(next))
         } catch {
@@ -140,9 +139,7 @@ export default function ProjectWorkspace({
   }, [])
 
   const handleResizeEnd = useCallback(() => {
-    if (liveHeightRef.current != null) {
-      persistHeight(liveHeightRef.current)
-    }
+    if (liveHeightRef.current != null) persistHeight(liveHeightRef.current)
   }, [persistHeight])
 
   const handleResetHeight = useCallback(() => {
@@ -151,35 +148,34 @@ export default function ProjectWorkspace({
     persistHeight(null)
   }, [persistHeight])
 
-  // Right-side Gemini AI partition vertical border resize
-  const maxAiWidth =
+  const maxDrawerWidth =
     splitRowWidth > 0 ? Math.max(320, Math.round(splitRowWidth * 0.58)) : 680
-  const effectiveAiWidth = Math.max(MIN_AI_WIDTH, Math.min(maxAiWidth, aiWidth))
+  const effectiveDrawerWidth = Math.max(MIN_DRAWER_WIDTH, Math.min(maxDrawerWidth, drawerWidth))
 
-  const handleAiResizeStart = useCallback(() => {
-    const measured = aiPaneRef.current?.getBoundingClientRect().width || effectiveAiWidth
-    aiWidthRef.current = measured
+  const handleDrawerResizeStart = useCallback(() => {
+    const measured = drawerPaneRef.current?.getBoundingClientRect().width || effectiveDrawerWidth
+    drawerWidthRef.current = measured
     return measured
-  }, [effectiveAiWidth])
+  }, [effectiveDrawerWidth])
 
-  const handleAiResize = useCallback((nextW) => {
-    aiWidthRef.current = nextW
-    setAiWidth(nextW)
+  const handleDrawerResize = useCallback((nextW) => {
+    drawerWidthRef.current = nextW
+    setDrawerWidth(nextW)
   }, [])
 
-  const handleAiResizeEnd = useCallback(() => {
+  const handleDrawerResizeEnd = useCallback(() => {
     try {
-      localStorage.setItem(AI_WIDTH_STORAGE_KEY, String(Math.round(aiWidthRef.current)))
+      localStorage.setItem(DRAWER_WIDTH_STORAGE_KEY, String(Math.round(drawerWidthRef.current)))
     } catch {
       // Ignore
     }
   }, [])
 
-  const handleAiResetWidth = useCallback(() => {
-    aiWidthRef.current = DEFAULT_AI_WIDTH
-    setAiWidth(DEFAULT_AI_WIDTH)
+  const handleDrawerResetWidth = useCallback(() => {
+    drawerWidthRef.current = DEFAULT_DRAWER_WIDTH
+    setDrawerWidth(DEFAULT_DRAWER_WIDTH)
     try {
-      localStorage.setItem(AI_WIDTH_STORAGE_KEY, String(DEFAULT_AI_WIDTH))
+      localStorage.setItem(DRAWER_WIDTH_STORAGE_KEY, String(DEFAULT_DRAWER_WIDTH))
     } catch {
       // Ignore
     }
@@ -187,7 +183,6 @@ export default function ProjectWorkspace({
 
   return (
     <div ref={splitRowRef} className="flex-1 flex min-w-0 min-h-0 overflow-hidden">
-      {/* Center Workspace: Top Resizable Tool Deck + Bottom Media Gallery */}
       <main ref={mainRef} className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
         {hasActiveTool && (
           <>
@@ -209,13 +204,13 @@ export default function ProjectWorkspace({
                 projectsRootName={projectsRoot?.name}
                 droppedFile={droppedFile}
                 onDropFile={onDropFile}
-                downloadJobs={downloadJobs}
-                onRefreshJobs={onRefreshJobs}
                 onRefreshProjects={onRefreshProjects}
                 selectedFile={selectedFile}
                 onSelectFile={setSelectedFile}
                 onOpenSettings={onOpenSettings}
-                inboxVersion={inboxVersion}
+                onOpenManager={onOpenManager}
+                settingsVersion={settingsVersion}
+                onReportJobs={onReportJobs}
                 onNotify={onNotify}
               />
             </div>
@@ -251,45 +246,51 @@ export default function ProjectWorkspace({
         </div>
       </main>
 
-      {/* Right Resizable Gemini AI Partition */}
-      {aiChatOpen && (
+      {showRightDrawer && (
         <>
           <ResizeHandle
             orientation="vertical"
             invertDelta
-            currentSize={effectiveAiWidth}
-            minSize={MIN_AI_WIDTH}
-            maxSize={maxAiWidth}
-            onResizeStart={handleAiResizeStart}
-            onResize={handleAiResize}
-            onResizeEnd={handleAiResizeEnd}
-            onReset={handleAiResetWidth}
+            currentSize={effectiveDrawerWidth}
+            minSize={MIN_DRAWER_WIDTH}
+            maxSize={maxDrawerWidth}
+            onResizeStart={handleDrawerResizeStart}
+            onResize={handleDrawerResize}
+            onResizeEnd={handleDrawerResizeEnd}
+            onReset={handleDrawerResetWidth}
           />
           <aside
-            ref={aiPaneRef}
-            style={{ width: `${effectiveAiWidth}px` }}
+            ref={drawerPaneRef}
+            style={{ width: `${effectiveDrawerWidth}px` }}
             className="shrink-0 h-full min-h-0 flex flex-col bg-surface"
           >
-            <AiChatDrawer
-              currentProject={currentProject}
-              aiSettingsVersion={aiSettingsVersion}
-              onClose={onCloseAiChat}
-              onRefreshProjects={onRefreshProjects}
-              onSelectFile={setSelectedFile}
-              onNotify={onNotify}
+            <ModuleSlot
+              module={rightDrawerModule}
+              exportName={rightDrawerModule.ui_slots.right_drawer}
+              onOpenManager={onOpenManager}
+              props={{
+                currentProject,
+                aiSettingsVersion: settingsVersion,
+                settingsVersion,
+                onClose: onCloseRightDrawer,
+                onRefreshProjects,
+                onSelectFile: setSelectedFile,
+                onOpenSettings,
+                onNotify,
+              }}
             />
           </aside>
         </>
       )}
 
-      {/* Draggable & Expandable Floating Preview Window */}
       <FloatingPreviewModal
         file={selectedFile}
         onClose={() => setSelectedFile(null)}
         onRefreshProjects={onRefreshProjects}
+        onOpenManager={onOpenManager}
         onNotify={onNotify}
         onSendToTool={(toolId, file) => {
-          if (onDropFile) onDropFile(file)
+          onDropFile?.(file)
           onSelectTool(toolId)
           setSelectedFile(null)
         }}

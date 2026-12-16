@@ -2,14 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import { API_URL } from './api/client.js'
 import { useTheme } from './hooks/useTheme.js'
+import { useModuleRegistry } from './core/moduleRuntime.jsx'
+import ModuleSlot from './core/ModuleSlot.jsx'
 import { AppShell, StatusBar, TopHeader } from './components/layout'
 import { Button, Modal, Toast } from './components/ui'
 import ToolsSidebar from './features/tools/ToolsSidebar.jsx'
 import ProjectHub from './features/projects/ProjectHub.jsx'
 import ProjectWorkspace from './features/projects/ProjectWorkspace.jsx'
 import SettingsModal from './features/settings/SettingsModal.jsx'
-import DownloaderModal from './features/downloader/DownloaderModal.jsx'
-import { useDownloader } from './features/downloader/useDownloader.js'
+import StudioManagerModal from './features/manager/StudioManagerModal.jsx'
 
 function getProjectFromUrl() {
   try {
@@ -22,17 +23,11 @@ function getProjectFromUrl() {
 function setProjectInUrl(projectPath, replace = false) {
   try {
     const url = new URL(window.location.href)
-    if (projectPath) {
-      url.searchParams.set('project', projectPath)
-    } else {
-      url.searchParams.delete('project')
-    }
+    if (projectPath) url.searchParams.set('project', projectPath)
+    else url.searchParams.delete('project')
     const nextUrl = `${url.pathname}${url.search}${url.hash}`
-    if (replace) {
-      window.history.replaceState({ project: projectPath }, '', nextUrl)
-    } else {
-      window.history.pushState({ project: projectPath }, '', nextUrl)
-    }
+    if (replace) window.history.replaceState({ project: projectPath }, '', nextUrl)
+    else window.history.pushState({ project: projectPath }, '', nextUrl)
   } catch {
     // Ignore history errors
   }
@@ -52,6 +47,17 @@ function findFileInNodes(nodes = [], targetPath) {
 
 export default function App() {
   const { theme, setTheme } = useTheme()
+  const {
+    installedModules,
+    globalModalModules,
+    rightDrawerModule,
+    headerActions,
+    getModule,
+    restartRequired,
+    loading: modulesLoading,
+    refreshModules,
+  } = useModuleRegistry()
+
   const initialProject = getProjectFromUrl()
   const [health, setHealth] = useState(null)
   const [updateInfo, setUpdateInfo] = useState(null)
@@ -80,32 +86,96 @@ export default function App() {
   const [droppedFile, setDroppedFile] = useState(null)
 
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [downloaderOpen, setDownloaderOpen] = useState(false)
-  const [aiChatOpen, setAiChatOpen] = useState(() => {
+  const [managerOpen, setManagerOpen] = useState(false)
+  const [openModalModuleId, setOpenModalModuleId] = useState(null)
+  const [activeJobsByModule, setActiveJobsByModule] = useState({})
+  const [settingsVersion, setSettingsVersion] = useState(0)
+
+  const [rightDrawerOpen, setRightDrawerOpen] = useState(() => {
     try {
-      return localStorage.getItem('studioos:ai-drawer-open:v1') === '1'
+      return localStorage.getItem('studioos:right-drawer-open:v1') === '1'
     } catch {
       return false
     }
   })
-  const [inboxVersion, setInboxVersion] = useState(0)
-  const [aiSettingsVersion, setAiSettingsVersion] = useState(0)
   const restoredFileRef = useRef(false)
 
   useEffect(() => {
     try {
-      localStorage.setItem('studioos:ai-drawer-open:v1', aiChatOpen ? '1' : '0')
+      localStorage.setItem('studioos:right-drawer-open:v1', rightDrawerOpen ? '1' : '0')
     } catch {
       // Ignore
     }
-  }, [aiChatOpen])
+  }, [rightDrawerOpen])
 
-  const handleSelectTool = useCallback((toolId) => {
-    if (toolId === 'ai_chat') {
-      setAiChatOpen((prev) => !prev)
-      return
+  // If the currently open tool/modal was uninstalled or disabled, fall back safely to Media Bin
+  useEffect(() => {
+    if (modulesLoading) return
+    if (activeTool !== 'media_bin' && !getModule(activeTool)) {
+      setActiveTool('media_bin')
     }
-    setActiveTool(toolId)
+    if (openModalModuleId && !getModule(openModalModuleId)) {
+      setOpenModalModuleId(null)
+    }
+    const activeIds = new Set(installedModules.map((m) => m.id))
+    setActiveJobsByModule((prev) => {
+      const keys = Object.keys(prev)
+      if (keys.every((k) => activeIds.has(k))) return prev
+      const next = {}
+      for (const k of keys) if (activeIds.has(k)) next[k] = prev[k]
+      return next
+    })
+  }, [modulesLoading, activeTool, openModalModuleId, installedModules, getModule])
+
+  const reportModuleJobs = useCallback((moduleId, info) => {
+    setActiveJobsByModule((prev) => {
+      const count = typeof info === 'number' ? info : Number(info?.count || 0)
+      const percent = typeof info === 'object' ? Number(info?.percent || 0) : 0
+      const cur = prev[moduleId]
+      if (cur && cur.count === count && cur.percent === percent) return prev
+      return { ...prev, [moduleId]: { count, percent } }
+    })
+  }, [])
+
+  const totalActiveJobs = useMemo(
+    () => Object.values(activeJobsByModule).reduce((sum, v) => sum + (v?.count || 0), 0),
+    [activeJobsByModule]
+  )
+
+  const handleSelectTool = useCallback(
+    (toolId) => {
+      if (toolId === 'media_bin') {
+        setActiveTool('media_bin')
+        return
+      }
+      const mod = getModule(toolId)
+      if (!mod) {
+        setManagerOpen(true)
+        return
+      }
+      if (mod.ui_slots?.sidebar?.mode === 'drawer' || (mod.ui_slots?.right_drawer && !mod.ui_slots?.deck)) {
+        setRightDrawerOpen((prev) => !prev)
+        return
+      }
+      if (mod.ui_slots?.global_modal && !mod.ui_slots?.deck) {
+        setOpenModalModuleId(mod.id)
+        return
+      }
+      setActiveTool(toolId)
+    },
+    [getModule]
+  )
+
+  const handleHeaderAction = useCallback((action) => {
+    const mod = action.module
+    if (!mod) return
+    if (mod.ui_slots?.right_drawer && !mod.ui_slots?.global_modal) {
+      setRightDrawerOpen((o) => !o)
+    } else if (mod.ui_slots?.global_modal) {
+      setOpenModalModuleId(mod.id)
+    } else {
+      setActiveTool(mod.id)
+    }
   }, [])
 
   const notify = useCallback((message, kind = 'info') => {
@@ -162,25 +232,11 @@ export default function App() {
       .catch(() => {})
   }, [])
 
-  const {
-    jobs: downloadJobs,
-    activeJobs: activeDownloadJobs,
-    refreshJobs: loadDownloadJobs,
-  } = useDownloader({
-    onJobCompleted: (job) => {
-      loadProjects()
-      if (job?.title) {
-        notify(`Saved: ${job.title}`, 'success')
-      }
-    },
-  })
-
   useEffect(() => {
     loadStatus()
     loadProjects()
   }, [loadStatus, loadProjects])
 
-  // Persist active subfolder & selected file across page reloads
   useEffect(() => {
     if (!activeProjectPath) return
     try {
@@ -197,7 +253,6 @@ export default function App() {
     }
   }, [activeProjectPath, activeFolder, selectedFile])
 
-  // Restore last selected file once tree loads
   useEffect(() => {
     if (!treeLoaded || !currentProject || restoredFileRef.current) return
     restoredFileRef.current = true
@@ -212,7 +267,6 @@ export default function App() {
     }
   }, [treeLoaded, currentProject])
 
-  // Browser Back / Forward navigation
   useEffect(() => {
     const onPopState = () => {
       const nextProject = getProjectFromUrl()
@@ -226,7 +280,6 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
-  // Return cleanly to Hub if opened project no longer exists on disk
   useEffect(() => {
     if (treeLoaded && activeProjectPath && !currentProject) {
       setActiveProjectPath('')
@@ -256,10 +309,6 @@ export default function App() {
     setProjectInUrl('')
   }, [])
 
-  const handleSelectGalleryFile = useCallback((file) => {
-    setSelectedFile(file)
-  }, [])
-
   const handleUpdate = async () => {
     setUpdating(true)
     try {
@@ -287,6 +336,7 @@ export default function App() {
 
       loadStatus()
       loadProjects()
+      refreshModules()
     } catch (err) {
       setUpdateDialog({
         kind: 'error',
@@ -307,14 +357,14 @@ export default function App() {
             activeFolder={activeFolder}
             selectedFile={selectedFile}
             projectsRoot={projectsRoot}
-            activeDownloadJobs={activeDownloadJobs}
+            headerActions={headerActions}
+            activeJobsByModule={activeJobsByModule}
+            rightDrawerOpen={Boolean(rightDrawerModule && rightDrawerOpen)}
+            onHeaderAction={handleHeaderAction}
             health={health}
             theme={theme}
             onChangeTheme={setTheme}
             onBackToHub={handleBackToHub}
-            onOpenDownloader={() => setDownloaderOpen(true)}
-            aiChatOpen={aiChatOpen}
-            onToggleAiChat={() => setAiChatOpen((o) => !o)}
           />
         }
         sidebar={
@@ -323,13 +373,16 @@ export default function App() {
             projectsCount={topLevelProjects.length}
             projectsRoot={projectsRoot}
             activeTool={activeTool}
-            aiChatOpen={aiChatOpen}
+            rightDrawerOpen={Boolean(rightDrawerModule && rightDrawerOpen)}
+            rightDrawerModuleId={rightDrawerModule?.id || ''}
             onSelectTool={handleSelectTool}
             onBackToHub={handleBackToHub}
             updateInfo={updateInfo}
             updating={updating}
             onUpdate={handleUpdate}
             onOpenSettings={() => setSettingsOpen(true)}
+            onOpenManager={() => setManagerOpen(true)}
+            restartRequired={restartRequired}
           />
         }
         footer={
@@ -337,7 +390,7 @@ export default function App() {
             currentProject={currentProject}
             activeFolder={activeFolder}
             projectsRoot={projectsRoot}
-            activeDownloadJobs={activeDownloadJobs}
+            activeJobCount={totalActiveJobs}
             health={health}
           />
         }
@@ -354,19 +407,18 @@ export default function App() {
             activeFolder={activeFolder}
             setActiveFolder={setActiveFolder}
             selectedFile={selectedFile}
-            setSelectedFile={handleSelectGalleryFile}
+            setSelectedFile={setSelectedFile}
             activeTool={activeTool}
             onSelectTool={handleSelectTool}
-            aiChatOpen={aiChatOpen}
-            onCloseAiChat={() => setAiChatOpen(false)}
-            aiSettingsVersion={aiSettingsVersion}
+            rightDrawerOpen={rightDrawerOpen}
+            onCloseRightDrawer={() => setRightDrawerOpen(false)}
+            settingsVersion={settingsVersion}
             droppedFile={droppedFile}
             onDropFile={setDroppedFile}
-            downloadJobs={downloadJobs}
-            onRefreshJobs={loadDownloadJobs}
             onRefreshProjects={loadProjects}
             onOpenSettings={() => setSettingsOpen(true)}
-            inboxVersion={inboxVersion}
+            onOpenManager={() => setManagerOpen(true)}
+            onReportJobs={reportModuleJobs}
             onNotify={notify}
           />
         ) : (
@@ -380,15 +432,35 @@ export default function App() {
         )}
       </AppShell>
 
-      {/* Global URL Downloader Modal */}
-      <DownloaderModal
-        open={downloaderOpen}
-        onClose={() => setDownloaderOpen(false)}
-        currentProject={currentProject}
-        projects={topLevelProjects}
-        projectsRootName={projectsRoot.name}
-        jobs={downloadJobs}
-        onRefreshJobs={loadDownloadJobs}
+      {/* Dynamically Mounted Global Module Modals (e.g. URL Downloader) */}
+      {globalModalModules.map((mod) => (
+        <ModuleSlot
+          key={mod.id}
+          module={mod}
+          exportName={mod.ui_slots?.global_modal}
+          compact
+          props={{
+            open: openModalModuleId === mod.id,
+            onClose: () => setOpenModalModuleId(null),
+            currentProject,
+            projects: topLevelProjects,
+            projectsRootName: projectsRoot.name,
+            onRefreshProjects: loadProjects,
+            onNotify: notify,
+            onReportJobs: (info) => reportModuleJobs(mod.id, info),
+          }}
+        />
+      ))}
+
+      {/* Studio Manager (Install Tools, Model Manager, Storage & Runtime) */}
+      <StudioManagerModal
+        open={managerOpen}
+        onClose={() => setManagerOpen(false)}
+        onModulesChanged={() => {
+          refreshModules()
+          loadStatus()
+        }}
+        onNotify={notify}
       />
 
       {/* Preferences & Appearance Modal */}
@@ -398,8 +470,7 @@ export default function App() {
         theme={theme}
         onChangeTheme={setTheme}
         onSaved={(updatedPrefs) => {
-          setInboxVersion((v) => v + 1)
-          setAiSettingsVersion((v) => v + 1)
+          setSettingsVersion((v) => v + 1)
           const projectsDirChanged =
             updatedPrefs?.projects_dir &&
             projectsRoot.path &&

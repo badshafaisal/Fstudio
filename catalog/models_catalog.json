@@ -1,0 +1,89 @@
+{
+  "schema_version": "studioos.models_catalog.v1",
+  "models": [
+    {
+      "id": "whisper/tiny",
+      "name": "Whisper Tiny",
+      "category": "whisper",
+      "folder_name": "tiny",
+      "module_id": "subtitles",
+      "repo_id": "Systran/faster-whisper-tiny",
+      "allow_patterns": ["model.bin", "config.json", "tokenizer.json", "vocabulary.*", "preprocessor_config.json"],
+      "required_files": ["model.bin", "config.json"],
+      "estimated_mb": 75,
+      "vram_hint": "~0.5 GB",
+      "requires_token": false,
+      "description": "Fastest lightweight English/multilingual speech-to-text model (CPU & GPU)."
+    },
+    {
+      "id": "whisper/base",
+      "name": "Whisper Base",
+      "category": "whisper",
+      "folder_name": "base",
+      "module_id": "subtitles",
+      "repo_id": "Systran/faster-whisper-base",
+      "allow_patterns": ["model.bin", "config.json", "tokenizer.json", "vocabulary.*", "preprocessor_config.json"],
+      "required_files": ["model.bin", "config.json"],
+      "estimated_mb": 145,
+      "vram_hint": "~0.7 GB",
+      "requires_token": false,
+      "description": "Very fast caption transcription with improved accuracy over Tiny."
+    },
+    {
+      "id": "whisper/small",
+      "name": "Whisper Small",
+      "category": "whisper",
+      "folder_name": "small",
+      "module_id": "subtitles",
+      "repo_id": "Systran/faster-whisper-small",
+      "allow_patterns": ["model.bin", "config.json", "tokenizer.json", "vocabulary.*", "preprocessor_config.json"],
+      "required_files": ["model.bin", "config.json"],
+      "estimated_mb": 465,
+      "vram_hint": "~1.1 GB",
+      "requires_token": false,
+      "description": "Balanced speed and accuracy — recommended default for Subtitle Studio."
+    },
+    {
+      "id": "whisper/medium",
+      "name": "Whisper Medium",
+      "category": "whisper",
+      "folder_name": "medium",
+      "module_id": "subtitles",
+      "repo_id": "Systran/faster-whisper-medium",
+      "allow_patterns": ["model.bin", "config.json", "tokenizer.json", "vocabulary.*", "preprocessor_config.json"],
+      "required_files": ["model.bin", "config.json"],
+      "estimated_mb": 1500,
+      "vram_hint": "~2.4 GB",
+      "requires_token": false,
+      "description": "High-accuracy multilingual captions including stronger Bangla & Hindi recognition."
+    },
+    {
+      "id": "whisper/large-v3-turbo",
+      "name": "Whisper Large-v3 Turbo",
+      "category": "whisper",
+      "folder_name": "large-v3-turbo",
+      "module_id": "subtitles",
+      "repo_id": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+      "allow_patterns": ["model.bin", "config.json", "tokenizer.json", "vocabulary.*", "preprocessor_config.json"],
+      "required_files": ["model.bin", "config.json"],
+      "estimated_mb": 1600,
+      "vram_hint": "~2.6 GB",
+      "requires_token": false,
+      "description": "Best studio-grade accuracy with fast turbo decoding (6GB VRAM safe)."
+    },
+    {
+      "id": "voice/chatterbox-main",
+      "name": "Chatterbox Main (500M)",
+      "category": "voice",
+      "folder_name": "chatterbox-main",
+      "module_id": "voice",
+      "repo_id": "ResembleAI/chatterbox",
+      "allow_patterns": ["ve.safetensors", "t3_cfg.safetensors", "s3gen.safetensors", "tokenizer.json", "conds.pt"],
+      "required_files": ["ve.safetensors", "t3_cfg.safetensors", "s3gen.safetensors", "tokenizer.json", "conds.pt"],
+      "estimated_mb": 3050,
+      "vram_hint": "~4.2 GB (CUDA)",
+      "requires_token": false,
+      "description": "Natural expressive TTS and zero-shot voice cloning weights for Voice Studio."
+    }
+  ]
+}

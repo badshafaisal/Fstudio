@@ -1,0 +1,204 @@
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { Blocks, Box, HardDrive, Loader2, RotateCw, Trash2 } from 'lucide-react'
+import { Alert, Badge, Button, Modal } from '../../components/ui'
+import ModelsTab from './ModelsTab.jsx'
+import ModuleActionDialog from './ModuleActionDialog.jsx'
+import ModulesTab from './ModulesTab.jsx'
+import StorageTab from './StorageTab.jsx'
+import { useStudioManager } from './useStudioManager.js'
+
+const TABS = [
+  { id: 'modules', label: 'Install Tools', icon: Blocks },
+  { id: 'models', label: 'Model Manager', icon: Box },
+  { id: 'storage', label: 'Storage & Runtime', icon: HardDrive },
+]
+
+export default function StudioManagerModal({ open, onClose, onModulesChanged, onNotify }) {
+  const [activeTab, setActiveTab] = useState('modules')
+  const [pendingAction, setPendingAction] = useState(null)
+  const tabRefs = useRef([])
+
+  const mgr = useStudioManager({ open, onModulesChanged, onNotify })
+
+  const installedModelIds = useMemo(() => {
+    const set = new Set()
+    for (const m of mgr.modelsData?.items || []) {
+      if (m.status === 'installed' || m.status === 'legacy_cache') set.add(m.id)
+    }
+    return set
+  }, [mgr.modelsData])
+
+  const handleTabKeyDown = useCallback((e, idx) => {
+    let next = null
+    if (e.key === 'ArrowRight') next = (idx + 1) % TABS.length
+    else if (e.key === 'ArrowLeft') next = (idx - 1 + TABS.length) % TABS.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = TABS.length - 1
+    if (next === null) return
+    e.preventDefault()
+    setActiveTab(TABS[next].id)
+    const el = tabRefs.current[next]
+    el?.focus()
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [])
+
+  const legacyCount = mgr.modelsData?.legacy_items?.length || 0
+  const restartRequired =
+    Boolean(mgr.modulesData?.restart_required) ||
+    mgr.jobs.some((j) => j.status === 'completed' && j.restart_required)
+
+  return (
+    <>
+      <Modal
+        open={open}
+        onClose={onClose}
+        title="Studio Manager"
+        subtitle="Tools, portable AI models & runtime storage"
+        icon={Blocks}
+        maxWidth="max-w-4xl"
+      >
+        {/* Accessible Single-Row Underline Tabs */}
+        <div className="px-4 bg-panel shrink-0 flex items-center justify-between gap-2 border-b border-line-subtle">
+          <div role="tablist" aria-label="Studio Manager sections" className="studio-tab-bar border-b-0">
+            {TABS.map((tab, idx) => {
+              const Icon = tab.icon
+              const selected = activeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`sm-tab-${tab.id}`}
+                  aria-selected={selected}
+                  aria-controls={`sm-panel-${tab.id}`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setActiveTab(tab.id)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  className="studio-tab"
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{tab.label}</span>
+                  {tab.id === 'models' && legacyCount > 0 && (
+                    <Badge tone="info" size="xxs">
+                      {legacyCount}
+                    </Badge>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {mgr.activeJobs.length > 0 && (
+              <Badge tone="info">
+                <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                {mgr.activeJobs.length} running
+              </Badge>
+            )}
+            {mgr.jobs.length > 0 && mgr.activeJobs.length === 0 && (
+              <Button size="xs" variant="ghost" icon={Trash2} onClick={mgr.clearJobs}>
+                Clear log
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Restart Banner if Windows locked native files during uninstall */}
+        {restartRequired && (
+          <div className="px-4 pt-3 shrink-0">
+            <Alert tone="warning" compact>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>Restart StudioOS to finish cleaning up locked module files.</span>
+                <Button
+                  size="xs"
+                  variant="warning"
+                  icon={RotateCw}
+                  loading={mgr.busyAction === 'restart'}
+                  onClick={mgr.restartBackend}
+                >
+                  Restart Now
+                </Button>
+              </div>
+            </Alert>
+          </div>
+        )}
+
+        {mgr.error && (
+          <div className="px-4 pt-3 shrink-0">
+            <Alert tone="error" compact>
+              {mgr.error}
+            </Alert>
+          </div>
+        )}
+
+        {/* Active Tab Panel */}
+        <div
+          role="tabpanel"
+          id={`sm-panel-${activeTab}`}
+          aria-labelledby={`sm-tab-${activeTab}`}
+          className="flex-1 min-h-[380px] overflow-y-auto p-4 bg-canvas"
+        >
+          {mgr.loading && !mgr.modulesData ? (
+            <div className="py-12 flex items-center justify-center gap-2 text-xs text-ink-muted">
+              <Loader2 className="w-4 h-4 animate-spin text-accent" />
+              <span>Loading Studio Manager...</span>
+            </div>
+          ) : activeTab === 'modules' ? (
+            <ModulesTab
+              modulesData={mgr.modulesData}
+              jobs={mgr.jobs}
+              busyAction={mgr.busyAction}
+              onRequestInstall={(module) => setPendingAction({ mode: 'install', module })}
+              onRequestUninstall={(module) => setPendingAction({ mode: 'uninstall', module })}
+              onToggleModule={mgr.toggleModule}
+              onUploadZip={mgr.uploadModuleZip}
+              onRefreshCatalog={mgr.refreshCatalog}
+              onOpenFolder={mgr.openFolder}
+              onCancelJob={mgr.cancelJob}
+            />
+          ) : activeTab === 'models' ? (
+            <ModelsTab
+              modelsData={mgr.modelsData}
+              jobs={mgr.jobs}
+              busyAction={mgr.busyAction}
+              onRescan={mgr.loadModels}
+              onInstallModel={mgr.installModel}
+              onImportModel={mgr.importExternalModel}
+              onDeleteModel={mgr.deleteModel}
+              onMigrateLegacy={mgr.migrateLegacyModels}
+              onSetModelsDir={mgr.setModelsDirectory}
+              onOpenFolder={mgr.openFolder}
+              onCancelJob={mgr.cancelJob}
+            />
+          ) : (
+            <StorageTab
+              storageData={mgr.storageData}
+              busyAction={mgr.busyAction}
+              onClearCaches={mgr.clearCaches}
+              onOpenFolder={mgr.openFolder}
+            />
+          )}
+        </div>
+      </Modal>
+
+      <ModuleActionDialog
+        action={pendingAction}
+        diskFreeBytes={mgr.modulesData?.disk_free_bytes || 0}
+        installedModelIds={installedModelIds}
+        busy={Boolean(mgr.busyAction)}
+        onClose={() => setPendingAction(null)}
+        onConfirmInstall={async (payload) => {
+          await mgr.installModule(payload)
+          setPendingAction(null)
+        }}
+        onConfirmUninstall={async (payload) => {
+          await mgr.uninstallModule(payload)
+          setPendingAction(null)
+        }}
+      />
+    </>
+  )
+}

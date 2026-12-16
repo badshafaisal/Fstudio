@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  FileAudio,
   Film,
   Loader2,
   Maximize2,
@@ -9,12 +8,12 @@ import {
   Repeat,
   SkipBack,
   SkipForward,
-  Subtitles,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react'
 import { formatBytes, isProxyVideo, videoStreamUrl } from '../../api/client.js'
+import { getModuleIcon } from '../../core/iconMap.js'
 import { Badge, Button, IconButton } from '../../components/ui'
 
 function formatTimecode(sec) {
@@ -31,6 +30,7 @@ export default function DaVinciPreviewPlayer({
   file,
   onClose,
   onSendToTool,
+  quickActions = [],
   embedded = false,
   maximized = false,
 }) {
@@ -242,28 +242,22 @@ export default function DaVinciPreviewPlayer({
               Hover Play {hoverPlayEnabled ? 'ON' : 'OFF'}
             </Button>
 
-            {onSendToTool && (
-              <>
-                <Button
-                  variant="secondary"
-                  size="xs"
-                  icon={FileAudio}
-                  iconClassName="w-3 h-3 text-warning"
-                  onClick={() => onSendToTool('video_to_audio', file)}
-                >
-                  <span className="hidden sm:inline">Extract Audio</span>
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="xs"
-                  icon={Subtitles}
-                  iconClassName="w-3 h-3 text-accent"
-                  onClick={() => onSendToTool('subtitles', file)}
-                >
-                  <span className="hidden sm:inline">Subtitles</span>
-                </Button>
-              </>
-            )}
+            {onSendToTool &&
+              quickActions.map((act) => {
+                const Icon = getModuleIcon(act.icon || act.module?.icon)
+                return (
+                  <Button
+                    key={`${act.moduleId}:${act.id}`}
+                    variant="secondary"
+                    size="xs"
+                    icon={Icon}
+                    iconClassName={`w-3 h-3 ${act.module?.accent || 'text-accent'}`}
+                    onClick={() => onSendToTool(act.target_tool || act.moduleId, file)}
+                  >
+                    <span className="hidden sm:inline">{act.label}</span>
+                  </Button>
+                )
+              })}
 
             {onClose && (
               <IconButton variant="ghost" size="xs" onClick={onClose} title="Close monitor">

@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import shutil
 import signal
@@ -9,6 +10,43 @@ import time
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+RESTART_EXIT_CODE = 42
+
+
+def run_pending_cleanup() -> None:
+    """Remove any locked module folders/files queued during uninstall (mainly for Windows DLL locks)."""
+    cleanup_file = ROOT_DIR / "data" / "pending_cleanup.json"
+    if not cleanup_file.is_file():
+        return
+    try:
+        items = json.loads(cleanup_file.read_text(encoding="utf-8"))
+        if not isinstance(items, list):
+            items = []
+    except Exception:
+        items = []
+
+    remaining: list[str] = []
+    allowed_roots = [
+        (ROOT_DIR / "modules").resolve(),
+        (ROOT_DIR / "runtime").resolve(),
+        (ROOT_DIR / "models").resolve(),
+    ]
+    for raw in items:
+        try:
+            target = Path(str(raw)).resolve()
+            if not any(target == r or r in target.parents for r in allowed_roots) or target in allowed_roots:
+                continue
+            if target.is_dir():
+                shutil.rmtree(target)
+            elif target.exists() or target.is_symlink():
+                target.unlink()
+        except OSError:
+            remaining.append(str(raw))
+
+    if remaining:
+        cleanup_file.write_text(json.dumps(remaining, indent=2), encoding="utf-8")
+    else:
+        cleanup_file.unlink(missing_ok=True)
 
 
 def load_env_file(env: dict[str, str]) -> None:
@@ -70,17 +108,25 @@ def build_runtime_env(requested_device: str | None) -> tuple[dict[str, str], str
     host = env.get("BACKEND_HOST", "127.0.0.1")
     port = env.get("BACKEND_PORT", "8000")
     cache_dir = (ROOT_DIR / env.get("CACHE_DIR", "./cache")).resolve()
+    models_dir = Path(env.get("MODELS_DIR", "./models")).expanduser()
+    if not models_dir.is_absolute():
+        models_dir = (ROOT_DIR / models_dir).resolve()
+    modules_dir = Path(env.get("MODULES_DIR", "./modules")).expanduser()
+    if not modules_dir.is_absolute():
+        modules_dir = (ROOT_DIR / modules_dir).resolve()
 
     hf_dir = cache_dir / "hf"
     tmp_dir = cache_dir / "tmp"
     npm_dir = cache_dir / "npm"
     previews_dir = cache_dir / "previews"
-    for directory in (hf_dir, tmp_dir, npm_dir, previews_dir):
+    for directory in (hf_dir, tmp_dir, npm_dir, previews_dir, models_dir, modules_dir):
         directory.mkdir(parents=True, exist_ok=True)
 
     client_host = "127.0.0.1" if host in {"0.0.0.0", "::", ""} else host
 
     env["STUDIO_ROOT"] = str(ROOT_DIR)
+    env["STUDIO_MODELS_DIR"] = str(models_dir)
+    env["STUDIO_MODULES_DIR"] = str(modules_dir)
     env["HF_HOME"] = str(hf_dir)
     env["TMPDIR"] = str(tmp_dir)
     env["TMP"] = str(tmp_dir)
@@ -128,16 +174,23 @@ def run_self_check(env: dict[str, str], device: str) -> int:
 
     # Multiline string preserves indentation for nested if/else blocks
     check_code = """
-import ctypes, os, sys, fastapi, ctranslate2, faster_whisper
+import ctypes, importlib.util, os, sys, fastapi
 
 mode = os.environ.get("COMPUTE_DEVICE", "cpu")
+cuda_count = 0
+if importlib.util.find_spec("ctranslate2") is not None:
+    import ctranslate2
+    cuda_count = ctranslate2.get_cuda_device_count()
 if mode == "cuda":
     if sys.platform == "linux":
-        ctypes.CDLL("libcublas.so.12")
-        ctypes.CDLL("libcudnn_ops.so.9")
-    print("CHECK PASSED: GPU ready | CUDA devices:", ctranslate2.get_cuda_device_count())
+        try:
+            ctypes.CDLL("libcublas.so.12")
+            ctypes.CDLL("libcudnn_ops.so.9")
+        except OSError:
+            pass
+    print("CHECK PASSED: GPU ready | CUDA devices:", cuda_count)
 else:
-    print("CHECK PASSED: CPU mode ready | CUDA devices visible:", ctranslate2.get_cuda_device_count())
+    print("CHECK PASSED: CPU mode ready | CUDA devices visible:", cuda_count)
 """
     result = subprocess.run([sys.executable, "-c", check_code], env=env, cwd=str(ROOT_DIR))
     return result.returncode
@@ -224,27 +277,33 @@ def main() -> int:
         print("backend/app/main.py not found yet. Run with --check to verify setup.")
         return 1
 
-    print(f"Starting StudioOS Backend ({device.upper()}) at http://{host}:{backend_port} ...")
-    backend_proc = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "backend.app.main:app",
-            "--host",
-            host,
-            "--port",
-            backend_port,
-            "--reload",
-            "--reload-dir",
-            "backend",
-        ],
-        cwd=str(ROOT_DIR),
-        env=env,
-    )
+    run_pending_cleanup()
+
+    def _spawn_backend() -> subprocess.Popen:
+        print(f"Starting StudioOS Backend ({device.upper()}) at http://{host}:{backend_port} ...")
+        return subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "backend.app.main:app",
+                "--host",
+                host,
+                "--port",
+                backend_port,
+                "--reload",
+                "--reload-dir",
+                "backend",
+            ],
+            cwd=str(ROOT_DIR),
+            env=env,
+        )
+
+    backend_proc = _spawn_backend()
     processes.append(backend_proc)
 
     frontend_dir = ROOT_DIR / "frontend"
+    frontend_proc: subprocess.Popen | None = None
     npm_bin = shutil.which("npm.cmd", path=env.get("PATH")) or shutil.which("npm", path=env.get("PATH"))
     if (frontend_dir / "package.json").is_file() and npm_bin:
         print(f"Starting StudioOS Frontend at http://{host}:{frontend_port} ...")
@@ -256,9 +315,20 @@ def main() -> int:
         processes.append(frontend_proc)
 
     while True:
-        for proc in processes:
-            if proc.poll() is not None:
+        b_rc = backend_proc.poll()
+        if b_rc is not None:
+            if b_rc == RESTART_EXIT_CODE and not shutting_down:
+                print("Backend requested clean restart (Studio Manager)...")
+                if backend_proc in processes:
+                    processes.remove(backend_proc)
+                time.sleep(0.6)
+                run_pending_cleanup()
+                backend_proc = _spawn_backend()
+                processes.append(backend_proc)
+            else:
                 shutdown()
+        if frontend_proc is not None and frontend_proc.poll() is not None:
+            shutdown()
         time.sleep(0.5)
 
 

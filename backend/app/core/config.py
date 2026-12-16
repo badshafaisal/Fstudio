@@ -21,8 +21,12 @@ class Settings(BaseSettings):
     compute_device: str = "auto"
 
     projects_dir: str = "../StudioOS_Projects"
+    models_dir: str = "./models"
+    modules_dir: str = "./modules"
     data_dir: str = "./data"
     cache_dir: str = "./cache"
+    modules_catalog_url: str = ""
+    core_version: str = "0.3.0"
 
     gemini_api_key: str = ""
     groq_api_key: str = ""
@@ -50,15 +54,35 @@ class Settings(BaseSettings):
 
     @property
     def resolved_data_dir(self) -> Path:
-        return (ROOT_DIR / self.data_dir).resolve()
+        return resolve_path_value(self.data_dir)
 
     @property
     def resolved_cache_dir(self) -> Path:
-        return (ROOT_DIR / self.cache_dir).resolve()
+        return resolve_path_value(self.cache_dir)
+
+    @property
+    def resolved_models_dir(self) -> Path:
+        return resolve_path_value(self.models_dir)
+
+    @property
+    def resolved_modules_dir(self) -> Path:
+        return resolve_path_value(self.modules_dir)
+
+    @property
+    def resolved_catalog_dir(self) -> Path:
+        return (ROOT_DIR / "catalog").resolve()
+
+    @property
+    def pending_cleanup_file(self) -> Path:
+        return self.resolved_data_dir / "pending_cleanup.json"
 
     @property
     def resolved_runtime_dir(self) -> Path:
         return (ROOT_DIR / "runtime").resolve()
+
+    def resolve_venv_python(self, venv_name: str = "venv") -> Path:
+        vdir = self.resolved_runtime_dir / venv_name
+        return (vdir / "Scripts" / "python.exe") if os.name == "nt" else (vdir / "bin" / "python")
 
     @property
     def resolved_compute_device(self) -> str:

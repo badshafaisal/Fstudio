@@ -1,109 +1,35 @@
 import {
   ArrowLeft,
-  AudioLines,
-  Download,
-  FileAudio,
-  FileText,
-  FolderDown,
+  Blocks,
   FolderKanban,
   FolderOpen,
   LayoutGrid,
+  Plus,
   RefreshCw,
   Settings,
-  Sparkles,
-  Subtitles,
-  Wand2,
 } from 'lucide-react'
+import { getModuleIcon } from '../../core/iconMap.js'
+import { useModuleRegistry } from '../../core/moduleRuntime.jsx'
 import { Button } from '../../components/ui'
-
-export const STUDIO_TOOLS = [
-  {
-    id: 'media_bin',
-    label: 'Media Bin',
-    description: 'Preview & organize project media',
-    icon: LayoutGrid,
-    accent: 'text-accent',
-    soon: false,
-  },
-  {
-    id: 'script_editor',
-    label: 'Script Editor',
-    description: 'Write & edit scripts, prompts & .srt files',
-    icon: FileText,
-    accent: 'text-info',
-    soon: false,
-  },
-  {
-    id: 'voice_studio',
-    label: 'Voice Studio',
-    description: 'Chatterbox Main 500M voiceover & cloning (GPU)',
-    icon: AudioLines,
-    accent: 'text-accent',
-    soon: false,
-  },
-  {
-    id: 'downloader',
-    label: 'URL Downloader',
-    description: 'YouTube & web → .mov / Audio / Image',
-    icon: Download,
-    accent: 'text-info',
-    soon: false,
-  },
-  {
-    id: 'global_inbox',
-    label: 'Global Downloads',
-    description: 'Copy or move from PC Downloads folder',
-    icon: FolderDown,
-    accent: 'text-cyan',
-    soon: false,
-  },
-  {
-    id: 'video_to_audio',
-    label: 'Video → Audio',
-    description: 'Drop any video to extract WAV / MP3',
-    icon: FileAudio,
-    accent: 'text-warning',
-    soon: false,
-  },
-  {
-    id: 'subtitles',
-    label: 'Subtitle Studio',
-    description: 'Whisper AI → .srt & transparent Alpha .mov',
-    icon: Subtitles,
-    accent: 'text-accent',
-    soon: false,
-  },
-  {
-    id: 'image_gen',
-    label: 'Image Generator',
-    description: 'Thumbnails & visual assets',
-    icon: Wand2,
-    accent: 'text-purple',
-    soon: true,
-  },
-  {
-    id: 'ai_chat',
-    label: 'AI Script Agent',
-    description: 'Gemini AI chat, project analyzer & image generator (right partition)',
-    icon: Sparkles,
-    accent: 'text-pink',
-    soon: false,
-  },
-]
 
 export default function ToolsSidebar({
   currentProject,
   projectsCount,
   projectsRoot,
   activeTool,
-  aiChatOpen = false,
+  rightDrawerOpen = false,
+  rightDrawerModuleId = '',
   onSelectTool,
   onBackToHub,
   updateInfo,
   updating,
   onUpdate,
   onOpenSettings,
+  onOpenManager,
+  restartRequired = false,
 }) {
+  const { sidebarModules, loading: modulesLoading } = useModuleRegistry()
+
   const hasUpdate = Boolean(updateInfo?.remote_configured && updateInfo?.behind_count > 0)
   const updateStatusLabel = !updateInfo
     ? 'Checking...'
@@ -127,7 +53,6 @@ export default function ToolsSidebar({
     >
       {currentProject ? (
         <>
-          {/* Minimal Back + Active Project Header */}
           <div className="px-3 pt-3 pb-2.5 border-b border-line-subtle space-y-2.5">
             <button
               type="button"
@@ -154,20 +79,38 @@ export default function ToolsSidebar({
             </div>
           </div>
 
-          {/* CapCut-Style Clean Single-Row Tools List */}
           <nav className="flex-1 overflow-y-auto p-2 space-y-0.5">
             <p className="px-2.5 pt-1 pb-1.5 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
               Tools
             </p>
-            {STUDIO_TOOLS.map((tool) => {
-              const Icon = tool.icon
-              const active = tool.id === 'ai_chat' ? aiChatOpen : activeTool === tool.id
+
+            {/* Always-present Core Tool: Media Bin */}
+            <button
+              type="button"
+              title="Preview & organize project media"
+              onClick={() => onSelectTool('media_bin')}
+              className={`w-full px-2.5 py-2 text-left cursor-pointer flex items-center justify-between gap-2 studio-nav-item ${
+                activeTool === 'media_bin' ? 'studio-nav-item-active' : ''
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <LayoutGrid className="w-4 h-4 shrink-0 text-accent" />
+                <span className="text-xs font-medium truncate">Media Bin</span>
+              </span>
+            </button>
+
+            {/* Dynamically Installed Modules */}
+            {sidebarModules.map((mod) => {
+              const Icon = getModuleIcon(mod.icon)
+              const label = mod.ui_slots?.sidebar?.label || mod.name
+              const isDrawer = mod.id === rightDrawerModuleId && mod.ui_slots?.sidebar?.mode === 'drawer'
+              const active = isDrawer ? rightDrawerOpen : activeTool === mod.id
               return (
                 <button
-                  key={tool.id}
+                  key={mod.id}
                   type="button"
-                  title={tool.description}
-                  onClick={() => onSelectTool(tool.id)}
+                  title={mod.tagline || mod.description || label}
+                  onClick={() => onSelectTool(mod.id)}
                   className={`w-full px-2.5 py-2 text-left cursor-pointer flex items-center justify-between gap-2 studio-nav-item ${
                     active ? 'studio-nav-item-active' : ''
                   }`}
@@ -175,24 +118,29 @@ export default function ToolsSidebar({
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon
                       className={`w-4 h-4 shrink-0 transition-colors ${
-                        active ? 'text-accent' : tool.accent
+                        active ? 'text-accent' : mod.accent || 'text-ink-2'
                       }`}
                     />
-                    <span className="text-xs font-medium truncate">{tool.label}</span>
+                    <span className="text-xs font-medium truncate">{label}</span>
                   </span>
-                  {tool.soon && (
-                    <span className="text-[9px] text-ink-muted uppercase tracking-wide shrink-0">
-                      Soon
-                    </span>
-                  )}
                 </button>
               )
             })}
+
+            {!modulesLoading && sidebarModules.length === 0 && (
+              <div className="mt-2 mx-1 p-2.5 rounded-[var(--radius-sm)] border border-dashed border-line text-center space-y-1.5">
+                <p className="text-[11px] text-ink-muted leading-snug">
+                  No extra tools installed yet.
+                </p>
+                <Button size="xs" variant="primary" icon={Plus} onClick={onOpenManager} className="w-full">
+                  Install Tools
+                </Button>
+              </div>
+            )}
           </nav>
         </>
       ) : (
         <>
-          {/* Home / Project Hub Sidebar */}
           <div className="px-3.5 py-3 border-b border-line-subtle flex items-center justify-between">
             <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
               Workspace
@@ -210,29 +158,63 @@ export default function ToolsSidebar({
             </div>
 
             <div className="space-y-0.5 pt-1">
-              <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                Studio Tools
-              </p>
-              {STUDIO_TOOLS.filter((t) => t.id !== 'media_bin').map((tool) => {
-                const Icon = tool.icon
-                return (
-                  <div
-                    key={tool.id}
-                    title={tool.description}
-                    className="px-2 py-1.5 rounded-[var(--radius-xs)] text-xs text-ink-muted flex items-center gap-2.5"
-                  >
-                    <Icon className="w-3.5 h-3.5 opacity-65 shrink-0" />
-                    <span className="truncate">{tool.label}</span>
-                  </div>
-                )
-              })}
+              <div className="px-2 pb-1 flex items-center justify-between">
+                <p className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+                  Installed Tools
+                </p>
+                <span className="text-[10px] font-mono text-ink-muted">{sidebarModules.length}</span>
+              </div>
+              {sidebarModules.length === 0 && !modulesLoading ? (
+                <button
+                  type="button"
+                  onClick={onOpenManager}
+                  className="w-full px-2.5 py-2 rounded-[var(--radius-xs)] border border-dashed border-line text-[11px] text-ink-muted hover:text-accent hover:border-accent-border cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Install Tools</span>
+                </button>
+              ) : (
+                sidebarModules.map((mod) => {
+                  const Icon = getModuleIcon(mod.icon)
+                  const label = mod.ui_slots?.sidebar?.label || mod.name
+                  return (
+                    <div
+                      key={mod.id}
+                      title={mod.tagline || label}
+                      className="px-2 py-1.5 rounded-[var(--radius-xs)] text-xs text-ink-muted flex items-center gap-2.5"
+                    >
+                      <Icon className="w-3.5 h-3.5 opacity-70 shrink-0" />
+                      <span className="truncate">{label}</span>
+                    </div>
+                  )
+                })
+              )}
             </div>
           </div>
         </>
       )}
 
-      {/* Minimal Bottom Footer: Preferences + Update */}
-      <div className="shrink-0 border-t border-line-subtle p-2 space-y-1">
+      {/* Bottom Footer: Studio Manager + Preferences + Update */}
+      <div className="shrink-0 border-t border-line-subtle p-2 space-y-0.5">
+        <button
+          type="button"
+          onClick={onOpenManager}
+          title="Install tools, manage AI models & inspect storage"
+          className="w-full px-2.5 py-1.5 rounded-[var(--radius-sm)] flex items-center justify-between gap-2 text-xs text-ink-2 hover:bg-hover hover:text-ink cursor-pointer transition-colors"
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Blocks className="w-3.5 h-3.5 text-accent shrink-0" />
+            <span className="truncate">Studio Manager</span>
+          </span>
+          {restartRequired ? (
+            <span className="w-2 h-2 rounded-full bg-warning shrink-0" title="Restart recommended" />
+          ) : (
+            <span className="text-[10px] font-mono text-ink-muted shrink-0">
+              {sidebarModules.length}
+            </span>
+          )}
+        </button>
+
         <button
           type="button"
           onClick={onOpenSettings}

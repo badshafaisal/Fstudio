@@ -3,23 +3,30 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.core.config import settings
 from backend.app.core.database import get_active_projects_dir, init_db
-from backend.app.registry import register_features
+from backend.app.registry import register_features, run_module_startup_hooks
+from backend.app.shared.model_resolver import ensure_model_category_dirs
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
     settings.resolved_cache_dir.mkdir(parents=True, exist_ok=True)
+    settings.resolved_modules_dir.mkdir(parents=True, exist_ok=True)
     init_db()
     try:
         get_active_projects_dir().mkdir(parents=True, exist_ok=True)
     except OSError:
         pass
+    try:
+        ensure_model_category_dirs()
+    except OSError:
+        pass
+    run_module_startup_hooks()
     yield
 
 
 def create_app(enabled_features: list[str] | None = None) -> FastAPI:
-    application = FastAPI(title="StudioOS API", version="0.2.0", lifespan=lifespan)
+    application = FastAPI(title="StudioOS API", version=settings.core_version, lifespan=lifespan)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],

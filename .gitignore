@@ -3,6 +3,9 @@
 /data/
 /runtime/
 /cache/
+/models/
+/modules/
+/dist_modules/
 /.env
 
 # Python and Node artifacts

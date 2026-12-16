@@ -1,4 +1,5 @@
-import { Cpu, Download, FolderKanban, Loader2, Sparkles } from 'lucide-react'
+import { Cpu, FolderKanban, Loader2 } from 'lucide-react'
+import { getModuleIcon } from '../../core/iconMap.js'
 import { Badge, Button, ThemeSwitcher } from '../ui'
 
 export default function TopHeader({
@@ -6,14 +7,14 @@ export default function TopHeader({
   activeFolder,
   selectedFile,
   projectsRoot,
-  activeDownloadJobs,
+  headerActions = [],
+  activeJobsByModule = {},
+  rightDrawerOpen = false,
+  onHeaderAction,
   health,
   theme,
   onChangeTheme,
   onBackToHub,
-  onOpenDownloader,
-  aiChatOpen = false,
-  onToggleAiChat = null,
 }) {
   return (
     <header
@@ -52,39 +53,40 @@ export default function TopHeader({
       <div className="flex items-center gap-2 shrink-0">
         <ThemeSwitcher theme={theme} onChange={onChangeTheme} />
 
-        {currentProject && onToggleAiChat && (
-          <Button
-            variant={aiChatOpen ? 'primary' : 'secondary'}
-            size="sm"
-            onClick={onToggleAiChat}
-            title={aiChatOpen ? 'Hide Gemini AI Assistant panel' : 'Open Gemini AI Assistant panel'}
-          >
-            <Sparkles className={`w-3.5 h-3.5 ${aiChatOpen ? 'text-accent' : 'text-pink'}`} />
-            <span className="hidden sm:inline">Gemini AI</span>
-          </Button>
-        )}
+        {headerActions.map((action) => {
+          const isDrawer = Boolean(action.module?.ui_slots?.right_drawer && !action.module?.ui_slots?.global_modal)
+          if (isDrawer && !currentProject) return null
+          const Icon = getModuleIcon(action.icon || action.module?.icon)
+          const jobInfo = activeJobsByModule[action.moduleId]
+          const activeCount = jobInfo?.count || 0
+          const isActive = isDrawer && rightDrawerOpen
 
-        <Button
-          variant={activeDownloadJobs.length > 0 ? 'info' : 'secondary'}
-          size="sm"
-          onClick={onOpenDownloader}
-          title="Download video, audio, or image from URL (runs in background)"
-        >
-          {activeDownloadJobs.length > 0 ? (
-            <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>
-                Queue ({activeDownloadJobs.length}) ·{' '}
-                {Math.round(Number(activeDownloadJobs[0]?.percent || 0))}%
-              </span>
-            </>
-          ) : (
-            <>
-              <Download className="w-3.5 h-3.5 text-accent" />
-              <span>Download</span>
-            </>
-          )}
-        </Button>
+          return (
+            <Button
+              key={`${action.moduleId}:${action.id}`}
+              variant={activeCount > 0 ? 'info' : isActive ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => onHeaderAction?.(action)}
+              title={action.module?.tagline || action.label}
+            >
+              {activeCount > 0 ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>
+                    Queue ({activeCount}) · {Math.round(jobInfo?.percent || 0)}%
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Icon
+                    className={`w-3.5 h-3.5 ${isActive ? 'text-accent' : action.module?.accent || 'text-accent'}`}
+                  />
+                  <span className="hidden sm:inline">{action.label}</span>
+                </>
+              )}
+            </Button>
+          )
+        })}
 
         {health && (
           <Badge tone="neutral" size="sm" className="uppercase">

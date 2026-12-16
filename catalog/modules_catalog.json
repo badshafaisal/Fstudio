@@ -1,0 +1,407 @@
+{
+  "schema_version": "studioos.modules_catalog.v1",
+  "release_base_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest",
+  "modules": [
+    {
+      "schema_version": "studioos.module.v1",
+      "id": "script_editor",
+      "name": "Script Editor",
+      "version": "1.0.0",
+      "category": "Writing",
+      "tagline": "Edit scripts, prompts, .md & .srt files live",
+      "description": "In-workspace text and script editor with Ctrl+S saving, unsaved indicator, word/line count, and editable text inside the preview modal.",
+      "icon": "FileText",
+      "accent": "text-info",
+      "order": 10,
+      "requires_gpu": false,
+      "min_core_version": "0.3.0",
+      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/script_editor.zip",
+      "sha256": "4dda36ba032c02741076eb9976c62c2665b7e8fe7bcb296eb90269dcc9081eae",
+      "ui_slots": {
+        "sidebar": {
+          "label": "Script Editor",
+          "mode": "deck"
+        },
+        "deck": "ScriptEditorDeck",
+        "preview_text_editor": "ScriptEditor"
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "api_prefix": "/api/scripts",
+        "job_namespace": "scripts"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "core",
+        "python_packages": [],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.01,
+        "python_deps": 0,
+        "default_model": 0
+      },
+      "models": [],
+      "db_tables": [],
+      "restart_on_uninstall": "never"
+    },
+    {
+      "schema_version": "studioos.module.v1",
+      "id": "video_to_audio",
+      "name": "Video -> Audio",
+      "version": "1.0.0",
+      "category": "Media & Audio",
+      "tagline": "Extract DaVinci 48kHz WAV or MP3 from video",
+      "description": "Drag-and-drop video-to-audio extractor powered by portable FFmpeg, saving straight to your project's Audio folder plus a quick preview button.",
+      "icon": "AudioLines",
+      "accent": "text-warning",
+      "order": 20,
+      "requires_gpu": false,
+      "min_core_version": "0.3.0",
+      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/video_to_audio.zip",
+      "sha256": "c5514f4a2f395c35ee23068e4fbbba3886bd27f9568f9492c9e06cfb8818d4b6",
+      "ui_slots": {
+        "sidebar": {
+          "label": "Video \u2192 Audio",
+          "mode": "deck"
+        },
+        "deck": "VideoToAudioDeck",
+        "preview_actions": [
+          {
+            "id": "extract_audio",
+            "label": "Audio",
+            "icon": "AudioLines",
+            "kinds": [
+              "video"
+            ],
+            "target_tool": "video_to_audio"
+          }
+        ]
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "api_prefix": "/api/tools",
+        "job_namespace": "tools"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "core",
+        "python_packages": [],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.01,
+        "python_deps": 0,
+        "default_model": 0
+      },
+      "models": [],
+      "db_tables": [],
+      "restart_on_uninstall": "never"
+    },
+    {
+      "schema_version": "studioos.module.v1",
+      "id": "global_inbox",
+      "name": "Global Downloads",
+      "version": "1.0.0",
+      "category": "Utilities",
+      "tagline": "Browse OS Downloads & copy/move into projects",
+      "description": "Shared folder watcher accessible from every project. Preview images/videos and auto-sort copied or moved files into matching project subfolders.",
+      "icon": "Inbox",
+      "accent": "text-accent",
+      "order": 30,
+      "requires_gpu": false,
+      "min_core_version": "0.3.0",
+      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/global_inbox.zip",
+      "sha256": "0a7df41db0005d637fb689330435678d1c3a4c5d9e35dad7b46dbb557a712e7c",
+      "ui_slots": {
+        "sidebar": {
+          "label": "Global Downloads",
+          "mode": "deck"
+        },
+        "deck": "GlobalInboxDeck",
+        "default_height_ratio": 0.48,
+        "settings_section": "GlobalInboxSettings"
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "api_prefix": "/api/inbox",
+        "job_namespace": "inbox"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "core",
+        "python_packages": [],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.01,
+        "python_deps": 0,
+        "default_model": 0
+      },
+      "models": [],
+      "db_tables": [],
+      "restart_on_uninstall": "never"
+    },
+    {
+      "schema_version": "studioos.module.v1",
+      "id": "downloader",
+      "name": "URL Downloader",
+      "version": "1.0.0",
+      "category": "Media & Audio",
+      "tagline": "YouTube/URL -> DaVinci .mov, audio or image",
+      "description": "Background yt-dlp queue with HTTP/SOCKS5 proxy support, smart folder routing, MP4 preview proxies, and DaVinci Resolve DNxHR/H.264+PCM .mov export.",
+      "icon": "Download",
+      "accent": "text-info",
+      "order": 40,
+      "requires_gpu": false,
+      "min_core_version": "0.3.0",
+      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/downloader.zip",
+      "sha256": "3c1099f653478246bac0c54f78f412f20213e388b565372cda0a03662d7466a3",
+      "ui_slots": {
+        "sidebar": {
+          "label": "URL Downloader",
+          "mode": "deck"
+        },
+        "deck": "DownloaderDeck",
+        "header_action": {
+          "id": "open_downloader",
+          "label": "Download",
+          "icon": "Download",
+          "order": 20
+        },
+        "global_modal": "DownloaderModal"
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "api_prefix": "/api/downloader",
+        "job_namespace": "downloader"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "core",
+        "python_packages": [
+          "yt-dlp"
+        ],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.01,
+        "python_deps": 15,
+        "default_model": 0
+      },
+      "models": [],
+      "db_tables": [],
+      "restart_on_uninstall": "never"
+    },
+    {
+      "schema_version": "studioos.module.v1",
+      "id": "subtitles",
+      "name": "Subtitle Studio",
+      "version": "3.0.0",
+      "category": "AI & Captions",
+      "tagline": "Whisper AI -> .srt & transparent Alpha .mov",
+      "description": "Word-level transcription, extensible v3 motion/glow/gradient/3D presets, standalone hooks, per-line positioning, selective range export, and Straight-Alpha .mov.",
+      "icon": "Subtitles",
+      "accent": "text-accent",
+      "order": 50,
+      "requires_gpu": false,
+      "min_core_version": "0.3.0",
+      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/subtitles.zip",
+      "sha256": "432e2e259583f22d8c7e9a71676b974215cd4c2665adac092cea4865a98864fe",
+      "ui_slots": {
+        "sidebar": {
+          "label": "Subtitle Studio",
+          "mode": "deck"
+        },
+        "deck": "SubtitleStudioDeck",
+        "preview_actions": [
+          {
+            "id": "send_subtitles",
+            "label": "Subs",
+            "icon": "Subtitles",
+            "kinds": [
+              "video",
+              "audio"
+            ],
+            "target_tool": "subtitles"
+          }
+        ]
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "hooks": "backend/hooks.py",
+        "api_prefix": "/api/subtitles",
+        "job_namespace": "subtitles"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "core",
+        "python_packages": [
+          "faster-whisper",
+          "pillow>=11.0.0",
+          "numpy"
+        ],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.1,
+        "python_deps": 185,
+        "default_model": 465
+      },
+      "models": [
+        {
+          "id": "whisper/small",
+          "label": "Whisper Small (Balanced)",
+          "size_mb": 465,
+          "required": false,
+          "default_selected": true
+        },
+        {
+          "id": "whisper/tiny",
+          "label": "Whisper Tiny (Fastest)",
+          "size_mb": 75,
+          "required": false,
+          "default_selected": false
+        },
+        {
+          "id": "whisper/large-v3-turbo",
+          "label": "Whisper Large-v3 Turbo (Best)",
+          "size_mb": 1600,
+          "required": false,
+          "default_selected": false
+        }
+      ],
+      "db_tables": [
+        "subtitle_presets"
+      ],
+      "restart_on_uninstall": "if_loaded_native"
+    },
+    {
+      "schema_version": "studioos.module.v1",
+      "id": "voice",
+      "name": "Voice Studio",
+      "version": "1.0.0",
+      "category": "AI & Audio",
+      "tagline": "Chatterbox AI voice generation & cloning (GPU)",
+      "description": "Local Chatterbox Main 500M TTS with zero-shot voice cloning, smart sentence chunking, inline [pause Xs] timing, and pitch-preserving speed control.",
+      "icon": "Mic",
+      "accent": "text-accent",
+      "order": 60,
+      "requires_gpu": true,
+      "min_core_version": "0.3.0",
+      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/voice.zip",
+      "sha256": "e762a8f15c58fb7f82d365102e4fbdc01f0eecdae75d39a5476c49e201ece221",
+      "ui_slots": {
+        "sidebar": {
+          "label": "Voice Studio",
+          "mode": "deck"
+        },
+        "deck": "VoiceStudioDeck"
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "api_prefix": "/api/voice",
+        "job_namespace": "voice"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "venv-tts",
+        "managed_by_module": true,
+        "python_packages": [],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.03,
+        "python_deps": 2600,
+        "default_model": 3050
+      },
+      "models": [
+        {
+          "id": "voice/chatterbox-main",
+          "label": "Chatterbox Main (500M)",
+          "size_mb": 3050,
+          "required": false,
+          "default_selected": false
+        }
+      ],
+      "db_tables": [],
+      "restart_on_uninstall": "if_loaded_native"
+    },
+    {
+      "schema_version": "studioos.module.v1",
+      "id": "ai_chat",
+      "name": "AI Script Agent",
+      "version": "1.0.0",
+      "category": "AI & Writing",
+      "tagline": "Gemini project agent with sandboxed file tools",
+      "description": "Resizable right-side Gemini chat drawer with persistent SQLite history and sandboxed tools to inspect, draft, edit, rename, and organize project files.",
+      "icon": "Sparkles",
+      "accent": "text-purple",
+      "order": 70,
+      "requires_gpu": false,
+      "min_core_version": "0.3.0",
+      "download_url": "https://github.com/badshafaisal/StudioOS/releases/download/modules-latest/ai_chat.zip",
+      "sha256": "240ec66fa064213d2bff1212c8720dc5694439a6aad0f260fedaf11cb34425c6",
+      "ui_slots": {
+        "sidebar": {
+          "label": "AI Script Agent",
+          "mode": "drawer"
+        },
+        "right_drawer": "AiChatDrawer",
+        "header_action": {
+          "id": "toggle_ai_chat",
+          "label": "Gemini AI",
+          "icon": "Sparkles",
+          "order": 10
+        },
+        "settings_section": "AiChatSettings"
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "hooks": "backend/hooks.py",
+        "api_prefix": "/api/ai",
+        "job_namespace": "ai_chat"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "core",
+        "python_packages": [
+          "google-genai"
+        ],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.03,
+        "python_deps": 12,
+        "default_model": 0
+      },
+      "models": [],
+      "db_tables": [
+        "ai_chat_sessions",
+        "ai_chat_messages"
+      ],
+      "restart_on_uninstall": "never"
+    }
+  ]
+}
