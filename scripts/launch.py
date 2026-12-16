@@ -1,4 +1,5 @@
 import argparse
+import atexit
 import json
 import os
 import shutil
@@ -227,25 +228,100 @@ def _terminate_process(proc: subprocess.Popen) -> None:
             proc.wait(timeout=2)
 
 
-def _wait_ports_free(host: str, ports: list[str], timeout: float = 5.0) -> None:
-    """Wait briefly until backend & frontend sockets close before relaunching."""
+def _is_port_busy(host: str, port: str) -> bool:
     check_host = "127.0.0.1" if host in {"0.0.0.0", "::", ""} else host
+    try:
+        p = int(port)
+    except (TypeError, ValueError):
+        return False
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.2)
+        return sock.connect_ex((check_host, p)) == 0
+
+
+def _wait_ports_free(host: str, ports: list[str], timeout: float = 5.0) -> bool:
+    """Wait briefly until backend & frontend sockets close before relaunching."""
     deadline = time.time() + timeout
     while time.time() < deadline:
-        busy = False
-        for raw_port in ports:
-            try:
-                p = int(raw_port)
-            except (TypeError, ValueError):
-                continue
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-                sock.settimeout(0.2)
-                if sock.connect_ex((check_host, p)) == 0:
-                    busy = True
-                    break
-        if not busy:
-            return
+        if not any(_is_port_busy(host, p) for p in ports):
+            return True
         time.sleep(0.2)
+    return not any(_is_port_busy(host, p) for p in ports)
+
+
+def _kill_pid_tree(pid: int) -> None:
+    if pid <= 1 or pid == os.getpid():
+        return
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(pid)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        return
+    try:
+        pgid = os.getpgid(pid)
+        if pgid != os.getpgrp():
+            os.killpg(pgid, signal.SIGTERM)
+        else:
+            os.kill(pid, signal.SIGTERM)
+    except OSError:
+        return
+
+
+def _read_linux_cmdline(pid: int) -> str:
+    try:
+        raw = Path(f"/proc/{pid}/cmdline").read_bytes()
+        return raw.replace(b"\x00", b" ").decode("utf-8", errors="ignore")
+    except OSError:
+        return ""
+
+
+def _cleanup_stale_instance(host: str, backend_port: str, frontend_port: str) -> None:
+    """Clean up orphaned Fstudio processes left behind if the previous terminal window was closed."""
+    pids_file = ROOT_DIR / "data" / "runtime_pids.json"
+    my_pid = os.getpid()
+    killed_any = False
+
+    if pids_file.is_file():
+        try:
+            data = json.loads(pids_file.read_text(encoding="utf-8"))
+        except Exception:
+            data = {}
+        pids_file.unlink(missing_ok=True)
+        for key in ("frontend_pid", "backend_pid", "launcher_pid"):
+            pid = int(data.get(key) or 0) if isinstance(data, dict) else 0
+            if pid <= 1 or pid == my_pid:
+                continue
+            if os.name != "nt":
+                cmd = _read_linux_cmdline(pid)
+                if not cmd or not any(tok in cmd for tok in ("uvicorn", "vite", "node", "npm", "launch.py", "backend.app.main")):
+                    continue
+            _kill_pid_tree(pid)
+            killed_any = True
+
+    # Fallback on Linux: if ports are still held by an orphaned process from this Fstudio folder
+    if os.name != "nt" and (_is_port_busy(host, backend_port) or _is_port_busy(host, frontend_port)):
+        root_str = str(ROOT_DIR)
+        for entry in Path("/proc").iterdir():
+            if not entry.name.isdigit():
+                continue
+            pid = int(entry.name)
+            if pid == my_pid:
+                continue
+            cmd = _read_linux_cmdline(pid)
+            if not cmd:
+                continue
+            is_this_backend = "backend.app.main:app" in cmd and (root_str in cmd or f"--port {backend_port}" in cmd)
+            is_this_frontend = root_str in cmd and ("vite" in cmd or "npm" in cmd)
+            if is_this_backend or is_this_frontend:
+                _kill_pid_tree(pid)
+                killed_any = True
+
+    if killed_any:
+        print("Cleaned up previous orphaned Fstudio server process...", flush=True)
+        _wait_ports_free(host, [backend_port, frontend_port], timeout=5.0)
 
 
 def main() -> int:
@@ -289,24 +365,43 @@ def main() -> int:
 
     processes: list[subprocess.Popen] = []
     shutting_down = False
+    pids_file = ROOT_DIR / "data" / "runtime_pids.json"
 
     def shutdown(*_args) -> None:
         nonlocal shutting_down
         if shutting_down:
             return
         shutting_down = True
-        for proc in processes:
+        pids_file.unlink(missing_ok=True)
+        for proc in list(reversed(processes)):
             _terminate_process(proc)
-        sys.exit(0)
+        if _args:
+            sys.exit(0)
 
     signal.signal(signal.SIGINT, shutdown)
     signal.signal(signal.SIGTERM, shutdown)
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, shutdown)
+    atexit.register(shutdown)
 
     if not (ROOT_DIR / "backend" / "app" / "main.py").is_file():
         print("backend/app/main.py not found yet. Run with --check to verify setup.")
         return 1
 
     run_pending_cleanup()
+    _cleanup_stale_instance(host, backend_port, frontend_port)
+
+    busy_ports = [p for p in (backend_port, frontend_port) if _is_port_busy(host, p)]
+    if busy_ports:
+        print(f"\nERROR: Port(s) {', '.join(busy_ports)} already in use by another application.", flush=True)
+        print("Close the other app (or change BACKEND_PORT / FRONTEND_PORT in .env) and try again.", flush=True)
+        if sys.stdin.isatty():
+            try:
+                input("\nPress Enter to close...")
+            except EOFError:
+                pass
+        return 1
+
     restart_signal = ROOT_DIR / "data" / "restart.signal"
     restart_signal.unlink(missing_ok=True)
     env["STUDIO_MANAGED_LAUNCHER"] = "1"
@@ -349,10 +444,26 @@ def main() -> int:
         )
         processes.append(frontend_proc)
 
+    try:
+        pids_file.parent.mkdir(parents=True, exist_ok=True)
+        pids_file.write_text(
+            json.dumps(
+                {
+                    "launcher_pid": os.getpid(),
+                    "backend_pid": backend_proc.pid,
+                    "frontend_pid": frontend_proc.pid if frontend_proc else None,
+                }
+            ),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
+
     def _do_full_restart() -> int:
         nonlocal shutting_down
         shutting_down = True
         restart_signal.unlink(missing_ok=True)
+        pids_file.unlink(missing_ok=True)
         print("\n" + "=" * 60, flush=True)
         print("  Restarting Fstudio (backend + frontend + launcher)...", flush=True)
         print("=" * 60 + "\n", flush=True)
@@ -373,10 +484,12 @@ def main() -> int:
             if b_rc == RESTART_EXIT_CODE and not shutting_down:
                 return _do_full_restart()
             shutdown()
+            return b_rc
         if frontend_proc is not None and frontend_proc.poll() is not None:
             if restart_signal.is_file() and not shutting_down:
                 return _do_full_restart()
             shutdown()
+            return 1
         time.sleep(0.4)
 
 
