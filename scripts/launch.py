@@ -402,7 +402,10 @@ def main() -> int:
                 pass
         return 1
 
-    restart_signal = ROOT_DIR / "data" / "restart.signal"
+    data_dir = Path(env.get("DATA_DIR", "./data")).expanduser()
+    if not data_dir.is_absolute():
+        data_dir = (ROOT_DIR / data_dir).resolve()
+    restart_signal = data_dir / "restart.signal"
     restart_signal.unlink(missing_ok=True)
     env["STUDIO_MANAGED_LAUNCHER"] = "1"
     env["STUDIO_LAUNCHER_PID"] = str(os.getpid())
@@ -472,6 +475,8 @@ def main() -> int:
         _wait_ports_free(host, [backend_port, frontend_port], timeout=6.0)
         run_pending_cleanup()
         reexec_cmd = [sys.executable, str(ROOT_DIR / "scripts" / "launch.py"), *sys.argv[1:]]
+        sys.stdout.flush()
+        sys.stderr.flush()
         if os.name == "nt":
             return subprocess.call(reexec_cmd, cwd=str(ROOT_DIR))
         os.execv(sys.executable, reexec_cmd)

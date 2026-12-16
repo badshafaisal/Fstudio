@@ -154,7 +154,7 @@ export default function App() {
       }
       const mod = getModule(toolId)
       if (!mod) {
-        setManagerOpen(true)
+        setManagerTab('modules')
         return
       }
       if (mod.ui_slots?.sidebar?.mode === 'drawer' || (mod.ui_slots?.right_drawer && !mod.ui_slots?.deck)) {
@@ -317,7 +317,7 @@ export default function App() {
     async (reason = 'user') => {
       if (restartState) return
       setRestartConfirm(null)
-      setManagerOpen(false)
+      setManagerTab('')
       setUpdateDialog(null)
       setRestartState({ phase: 'restarting', message: 'Requesting full restart...' })
       try {
