@@ -296,11 +296,11 @@
       "schema_version": "fstudio.module.v1",
       "id": "voice_lite",
       "name": "Voice Studio Lite (CPU)",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "AI & Audio",
       "tagline": "Fast CPU ONNX voiceover \u2014 Kokoro v1 & Piper (no GPU needed)",
       "description": "Lightweight local ONNX TTS powered by Kokoro v1.0 (27+ studio voices, fp32/int8) and Piper. Runs on any CPU PC with zero PyTorch and zero system dependencies, smart sentence chunking, [pause Xs] tags, and broadcast loudness mastering.",
-      "changelog": "Initial release with Kokoro v1.0, Kokoro v1.0 int8, and Piper English Lessac on isolated runtime/venv-tts-cpu.",
+      "changelog": "Added ComfyUI-style installed-only model dropdown with automatic discovery of custom dropped Kokoro/Piper ONNX models.",
       "icon": "AudioLines",
       "accent": "text-info",
       "order": 60,
@@ -360,13 +360,13 @@
       "db_tables": [],
       "restart_on_uninstall": "if_loaded_native",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/voice_lite.zip",
-      "sha256": "8aa933aa7412e67ff5d18e06bb3c9e96867dde4fd64bb8feec66c98fddbfa7a2"
+      "sha256": "fb7a3c55da8f680326e0c85ea10077717d33d52eaf24bc418e84b6aa91d725d2"
     },
     {
       "schema_version": "fstudio.module.v1",
       "id": "voice",
       "name": "Voice Studio Pro (GPU)",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "category": "AI & Audio",
       "tagline": "Chatterbox AI voice generation & cloning (GPU, optional CPU switch)",
       "description": "Local Chatterbox Main 500M TTS with zero-shot voice cloning, smart sentence chunking, inline [pause Xs] timing, pitch-preserving speed control, and GPU/CPU quick switching for GPU PCs.",
@@ -376,7 +376,7 @@
       "requires_gpu": true,
       "min_core_version": "0.3.2",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/voice.zip",
-      "sha256": "31878c519bd7ba27005e5d2b6e34c634b6de73d68d2763ea0c449555095d9560",
+      "sha256": "c17b6a91187870f91964eca56eb755510f91beab5785cf85600cc14390fffb52",
       "ui_slots": {
         "sidebar": {
           "label": "Voice Studio Pro",
@@ -412,11 +412,18 @@
           "size_mb": 3050,
           "required": false,
           "default_selected": true
+        },
+        {
+          "id": "voice/chatterbox-turbo",
+          "label": "Chatterbox Turbo (350M \u00b7 Fast + Tags)",
+          "size_mb": 3100,
+          "required": false,
+          "default_selected": false
         }
       ],
       "db_tables": [],
       "restart_on_uninstall": "if_loaded_native",
-      "changelog": "Renamed to Voice Studio Pro (GPU) and added Auto/GPU/CPU dropdown switching with CPU thread cap and low-VRAM hint."
+      "changelog": "Added ComfyUI-style installed-only model selector with Chatterbox Main (500M), Chatterbox Turbo (350M), and custom models."
     },
     {
       "schema_version": "fstudio.module.v1",

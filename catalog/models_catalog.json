@@ -86,6 +86,20 @@
       "description": "Natural expressive TTS and zero-shot voice cloning weights for Voice Studio."
     },
     {
+      "id": "voice/chatterbox-turbo",
+      "name": "Chatterbox Turbo (350M)",
+      "category": "voice",
+      "folder_name": "chatterbox-turbo",
+      "module_id": "voice",
+      "repo_id": "ResembleAI/chatterbox-turbo",
+      "allow_patterns": ["ve.safetensors", "t3_turbo_v1.safetensors", "s3gen_meanflow.safetensors", "conds.pt", "*.json", "*.txt"],
+      "required_files": ["ve.safetensors", "t3_turbo_v1.safetensors", "s3gen_meanflow.safetensors"],
+      "estimated_mb": 3100,
+      "vram_hint": "~3.5 GB (CUDA)",
+      "requires_token": false,
+      "description": "Fast 350M Chatterbox variant with native expressive tags ([chuckle], [laugh], [sigh], [gasp], [cough], [clear throat])."
+    },
+    {
       "id": "voice/kokoro-v1",
       "name": "Kokoro v1.0 (CPU · Best)",
       "category": "voice",

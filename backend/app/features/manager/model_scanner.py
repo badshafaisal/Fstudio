@@ -14,8 +14,10 @@ from backend.app.shared.model_resolver import (
     MODEL_CATEGORY_IDS,
     ensure_model_category_dirs,
     is_valid_chatterbox_dir,
+    is_valid_chatterbox_turbo_dir,
     is_valid_whisper_dir,
     resolve_chatterbox_local_dir,
+    resolve_chatterbox_turbo_local_dir,
     resolve_whisper_model_source,
 )
 
@@ -79,6 +81,14 @@ def _find_legacy_model_dir(cat: str, folder_name: str, repo_id: str) -> tuple[Pa
                 while repo_dir.parent != legacy_w and repo_dir.parent != repo_dir:
                     repo_dir = repo_dir.parent
                 return p, repo_dir
+    elif cat == "voice" and "chatterbox-turbo" in (repo_id or "").lower():
+        cb = resolve_chatterbox_turbo_local_dir()
+        if cb is not None:
+            p = cb.resolve()
+            legacy_h = (hf_root / "hub").resolve()
+            if legacy_h in p.parents:
+                repo_dir = legacy_h / "models--ResembleAI--chatterbox-turbo"
+                return p, repo_dir if repo_dir.is_dir() else p.parent
     elif cat == "voice" and "chatterbox" in (repo_id or "").lower():
         cb = resolve_chatterbox_local_dir()
         if cb is not None:
@@ -104,7 +114,7 @@ def _check_folder_status(category: str, entry: Path, required_files: list[str] |
             return "installed"
         return "incomplete" if any(entry.iterdir()) else "not_installed"
     if category == "voice":
-        if is_valid_chatterbox_dir(entry):
+        if is_valid_chatterbox_dir(entry) or is_valid_chatterbox_turbo_dir(entry):
             return "installed"
     # Generic signature check for checkpoints, loras, vae, llm, controlnet, upscalers, custom
     has_weights = any(

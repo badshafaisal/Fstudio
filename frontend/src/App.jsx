@@ -88,7 +88,7 @@ export default function App() {
   const [droppedFile, setDroppedFile] = useState(null)
 
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [managerOpen, setManagerOpen] = useState(false)
+  const [managerTab, setManagerTab] = useState('')
   const [restartConfirm, setRestartConfirm] = useState(null) // null | { reason, activeJobs }
   const [restartState, setRestartState] = useState(null) // null | { phase, message }
   const [openModalModuleId, setOpenModalModuleId] = useState(null)
@@ -427,7 +427,7 @@ export default function App() {
             updating={updating}
             onUpdate={handleUpdate}
             onOpenSettings={() => setSettingsOpen(true)}
-            onOpenManager={() => setManagerOpen(true)}
+            onOpenManager={(tab = 'modules') => setManagerTab(typeof tab === 'string' ? tab : 'modules')}
             onRestartApp={handleRestartApp}
             restartRequired={restartRequired}
           />
@@ -464,7 +464,7 @@ export default function App() {
             onDropFile={setDroppedFile}
             onRefreshProjects={loadProjects}
             onOpenSettings={() => setSettingsOpen(true)}
-            onOpenManager={() => setManagerOpen(true)}
+            onOpenManager={(tab = 'modules') => setManagerTab(typeof tab === 'string' ? tab : 'modules')}
             onReportJobs={reportModuleJobs}
             onNotify={notify}
           />
@@ -505,8 +505,8 @@ export default function App() {
 
       {/* Studio Manager (Install Tools, Model Manager, Storage & Runtime) */}
       <StudioManagerModal
-        open={managerOpen}
-        onClose={() => setManagerOpen(false)}
+        open={Boolean(managerTab)} initialTab={managerTab || 'modules'}
+        onClose={() => { setManagerTab(''); setSettingsVersion((v) => v + 1) }}
         onModulesChanged={() => {
           refreshModules()
           loadStatus()

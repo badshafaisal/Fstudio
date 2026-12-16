@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpCircle, Blocks, Box, HardDrive, Loader2, RotateCw, Trash2 } from 'lucide-react'
 import { Alert, Badge, Button, Modal } from '../../components/ui'
 import ModelsTab from './ModelsTab.jsx'
@@ -17,14 +17,19 @@ const TABS = [
 
 export default function StudioManagerModal({
   open,
+  initialTab = 'modules',
   onClose,
   onModulesChanged,
   onRestartApp,
   onNotify,
 }) {
-  const [activeTab, setActiveTab] = useState('modules')
+  const [activeTab, setActiveTab] = useState(initialTab || 'modules')
   const [pendingAction, setPendingAction] = useState(null)
   const tabRefs = useRef([])
+
+  useEffect(() => {
+    if (open && initialTab) setActiveTab(initialTab)
+  }, [open, initialTab])
 
   const mgr = useStudioManager({ open, onModulesChanged, onNotify })
   const handleRestart = onRestartApp ? () => onRestartApp('manager') : mgr.restartBackend
