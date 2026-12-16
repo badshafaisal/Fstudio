@@ -166,7 +166,9 @@ export default function StudioManagerModal({
           aria-labelledby={`sm-tab-${activeTab}`}
           className="flex-1 min-h-[380px] overflow-y-auto p-4 bg-canvas"
         >
-          {mgr.loading && !mgr.modulesData ? (
+          {activeTab === 'about' ? (
+            <AboutTab coreVersion={mgr.coreUpdate?.core_version || mgr.modulesData?.core_version} />
+          ) : mgr.loading && !mgr.modulesData ? (
             <div className="py-12 flex items-center justify-center gap-2 text-xs text-ink-muted">
               <Loader2 className="w-4 h-4 animate-spin text-accent" />
               <span>Loading Studio Manager...</span>
@@ -213,15 +215,13 @@ export default function StudioManagerModal({
               onOpenFolder={mgr.openFolder}
               onCancelJob={mgr.cancelJob}
             />
-          ) : activeTab === 'storage' ? (
+          ) : (
             <StorageTab
               storageData={mgr.storageData}
               busyAction={mgr.busyAction}
               onClearCaches={mgr.clearCaches}
               onOpenFolder={mgr.openFolder}
             />
-          ) : (
-            <AboutTab coreVersion={coreUpdate?.core_version || mgr.modulesData?.core_version} />
           )}
         </div>
       </Modal>
