@@ -18,7 +18,7 @@ def get_storage_summary() -> dict[str, Any]:
         {"id": "modules", "label": "Installed Tools (modules/)", "path": str(modules_dir), "bytes": path_size_bytes(modules_dir), "clearable": False},
         {"id": "venv", "label": "Core Python Runtime (venv)", "path": str(rt / "venv"), "bytes": path_size_bytes(rt / "venv"), "clearable": False},
         {"id": "venv_tts", "label": "Voice GPU Runtime (venv-tts)", "path": str(rt / "venv-tts"), "bytes": path_size_bytes(rt / "venv-tts"), "clearable": False},
-        {"id": "venv_tts_cpu", "label": "Voice CPU Runtime (venv-tts-cpu)", "path": str(rt / "venv-tts-cpu"), "bytes": path_size_bytes(rt / "venv-tts-cpu"), "clearable": False},
+        {"id": "venv_tts_cpu", "label": "Voice Lite Runtime (venv-tts-cpu)", "path": str(rt / "venv-tts-cpu"), "bytes": path_size_bytes(rt / "venv-tts-cpu"), "clearable": False},
         {"id": "node_ffmpeg", "label": "Node.js + FFmpeg + Python", "path": str(rt), "bytes": path_size_bytes(rt / "node") + path_size_bytes(rt / "ffmpeg") + path_size_bytes(rt / "python"), "clearable": False},
         {"id": "previews", "label": "Media Preview Proxies", "path": str(cache / "previews"), "bytes": path_size_bytes(cache / "previews"), "clearable": True, "cache_key": "previews"},
         {"id": "tmp", "label": "Temporary Files (tmp)", "path": str(cache / "tmp"), "bytes": path_size_bytes(cache / "tmp"), "clearable": True, "cache_key": "tmp"},
