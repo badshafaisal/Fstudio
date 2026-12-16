@@ -5,6 +5,7 @@ import threading
 import time
 from typing import Any, Callable
 import uuid
+from .terminal_ui import terminal_ui
 
 
 def terminate_subprocess(proc: subprocess.Popen | None) -> None:
@@ -50,17 +51,31 @@ class JobQueue:
         }
         with self._lock:
             self._jobs[job_id] = record
-        return dict(record)
+        snapshot = dict(record)
+        try:
+            terminal_ui.on_job_start(snapshot)
+        except Exception:
+            pass
+        return snapshot
 
     def submit(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
         self._executor.submit(fn, *args, **kwargs)
 
     def update(self, job_id: str, **fields: Any) -> None:
+        snapshot: dict[str, Any] | None = None
+        prev_status = ""
         with self._lock:
             job = self._jobs.get(job_id)
             if job is not None:
+                prev_status = str(job.get("status") or "")
                 job.update(fields)
                 job["updated_at"] = time.time()
+                snapshot = dict(job)
+        if snapshot is not None:
+            try:
+                terminal_ui.on_job_update(snapshot, prev_status=prev_status)
+            except Exception:
+                pass
 
     def set_proc(self, job_id: str, proc: subprocess.Popen | None) -> None:
         with self._lock:
@@ -104,6 +119,7 @@ class JobQueue:
                 return None
             if job["status"] in {"completed", "error", "cancelled"}:
                 return dict(job)
+            prev_status = str(job.get("status") or "")
             self._cancelled.add(job_id)
             proc = self._procs.get(job_id)
             job["status"] = "cancelled"
@@ -111,6 +127,10 @@ class JobQueue:
             snapshot = dict(job)
 
         terminate_subprocess(proc)
+        try:
+            terminal_ui.on_job_update(snapshot, prev_status=prev_status)
+        except Exception:
+            pass
         return snapshot
 
     def clear_finished(self, namespace: str | None = None) -> int:

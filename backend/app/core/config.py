@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     data_dir: str = "./data"
     cache_dir: str = "./cache"
     modules_catalog_url: str = ""
-    core_version: str = "0.3.3"
+    core_version: str = "0.3.4"
 
     gemini_api_key: str = ""
     groq_api_key: str = ""

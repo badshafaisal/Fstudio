@@ -411,7 +411,8 @@ def main() -> int:
     env["STUDIO_LAUNCHER_PID"] = str(os.getpid())
 
     def _spawn_backend() -> subprocess.Popen:
-        print(f"Starting Fstudio Backend ({device.upper()}) at http://{host}:{backend_port} ...", flush=True)
+        print(f"\n  Fstudio  |  Mode: {device.upper()}  |  App: http://{host}:{frontend_port}  |  API: http://{host}:{backend_port}", flush=True)
+        print("  Logs: clean (live progress + errors only; set STUDIO_VERBOSE_HTTP=1 for all HTTP)\n", flush=True)
         return subprocess.Popen(
             [
                 sys.executable,
@@ -438,7 +439,6 @@ def main() -> int:
     frontend_proc: subprocess.Popen | None = None
     npm_bin = shutil.which("npm.cmd", path=env.get("PATH")) or shutil.which("npm", path=env.get("PATH"))
     if (frontend_dir / "package.json").is_file() and npm_bin:
-        print(f"Starting Fstudio Frontend at http://{host}:{frontend_port} ...", flush=True)
         frontend_proc = subprocess.Popen(
             [npm_bin, "run", "dev", "--", "--port", frontend_port, "--host", host],
             cwd=str(frontend_dir),

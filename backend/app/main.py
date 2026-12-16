@@ -3,12 +3,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.core.config import settings
 from backend.app.core.database import get_active_projects_dir, init_db
+from backend.app.core.terminal_ui import install_clean_terminal_logging, terminal_ui
 from backend.app.registry import register_features, run_module_startup_hooks
 from backend.app.shared.model_resolver import ensure_model_category_dirs
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    install_clean_terminal_logging()
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
     settings.resolved_cache_dir.mkdir(parents=True, exist_ok=True)
     settings.resolved_modules_dir.mkdir(parents=True, exist_ok=True)
@@ -23,9 +25,11 @@ async def lifespan(_app: FastAPI):
         pass
     run_module_startup_hooks()
     yield
+    terminal_ui.clear_line()
 
 
 def create_app(enabled_features: list[str] | None = None) -> FastAPI:
+    install_clean_terminal_logging()
     application = FastAPI(title="Fstudio API", version=settings.core_version, lifespan=lifespan)
     application.add_middleware(
         CORSMiddleware,
