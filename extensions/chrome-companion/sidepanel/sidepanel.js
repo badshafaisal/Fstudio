@@ -1,0 +1,325 @@
+import { checkHealth, getProjectsTree } from '../shared/api.js';
+import { consumePendingClip, getConfig, saveConfig } from '../shared/storage.js';
+import { $, IS_FLOATING_WINDOW, createToaster, openOrFocusUrl, populateSelect } from './dom.js';
+import { initClipTab } from './tab-clip.js';
+import { initDownloadTab } from './tab-download.js';
+import { initLinksTab } from './tab-links.js';
+import { initMediaTab } from './tab-media.js';
+import { initScriptsTab } from './tab-scripts.js';
+
+const statusPill = $('status-pill');
+const statusText = $('status-text');
+const btnTheme = $('btn-theme');
+const themeIcon = $('theme-icon');
+const btnOpenApp = $('btn-open-app');
+const btnSettings = $('btn-settings');
+const settingsDrawer = $('settings-drawer');
+const inputApiUrl = $('input-api-url');
+const inputAppUrl = $('input-app-url');
+const btnSettingsSave = $('btn-settings-save');
+const btnSettingsCancel = $('btn-settings-cancel');
+const selectProject = $('select-project');
+const btnRefresh = $('btn-refresh');
+const offlineBanner = $('offline-banner');
+const offlineMsg = $('offline-msg');
+const btnRetry = $('btn-retry');
+const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
+const dropOverlay = $('global-drop-overlay');
+const toast = createToaster($('toast'));
+
+const state = {
+  config: { apiUrl: 'http://127.0.0.1:8000', appUrl: 'http://127.0.0.1:5173', theme: 'dark', activeProject: '' },
+  online: false,
+  features: new Set(),
+  projects: [],
+  activeProject: '',
+  currentTab: null,
+  activeTabId: 'links',
+};
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+  themeIcon.textContent = theme === 'light' ? '☀' : '☾';
+}
+
+function setStatus(online, label, errorText = '') {
+  state.online = online;
+  statusPill.classList.remove('status-checking', 'status-online', 'status-offline');
+  statusPill.classList.add(online ? 'status-online' : 'status-offline');
+  statusText.textContent = label;
+  offlineBanner.classList.toggle('hidden', online);
+  if (errorText) offlineMsg.textContent = errorText;
+}
+
+function switchTab(tabId) {
+  state.activeTabId = tabId;
+  for (const btn of tabBtns) {
+    const active = btn.dataset.tab === tabId;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  }
+  for (const id of ['links', 'clip', 'scripts', 'download']) {
+    $(`panel-${id}`).classList.toggle('hidden', id !== tabId);
+  }
+  if (tabId === 'download') tabs.download.refreshQueue();
+}
+
+const ctx = {
+  state,
+  toast,
+  hasFeature: (name) => state.features.has(name),
+  getActiveProjectNode: () => state.projects.find((p) => p.path === state.activeProject) || null,
+  refreshTree: () => loadProjects(),
+  sendUrlToDownloader: (url) => {
+    tabs.download.setUrl(url);
+    switchTab('download');
+  },
+  sendTextToClip: (payload) => {
+    tabs.clip.loadClip(payload);
+    switchTab('clip');
+  },
+};
+
+const tabs = {
+  links: initLinksTab(ctx),
+  clip: initClipTab(ctx),
+  media: initMediaTab(ctx),
+  scripts: initScriptsTab(ctx),
+  download: initDownloadTab(ctx),
+};
+
+async function notifyProjectChange() {
+  await tabs.links.onProjectChange();
+  tabs.clip.onProjectChange();
+  tabs.media.onProjectChange();
+  tabs.scripts.onProjectChange();
+  tabs.download.onProjectChange();
+}
+
+async function loadProjects() {
+  if (!state.online) {
+    state.projects = [];
+    populateSelect(selectProject, [{ value: '', label: 'Offline' }]);
+    await notifyProjectChange();
+    return;
+  }
+  const tree = await getProjectsTree(state.config.apiUrl);
+  state.projects = (tree?.items || []).filter((item) => item.type === 'folder');
+  if (state.projects.length === 0) {
+    state.activeProject = '';
+    populateSelect(selectProject, [{ value: '', label: 'No projects yet' }]);
+    await notifyProjectChange();
+    return;
+  }
+  const desired = state.activeProject || state.config.activeProject;
+  const chosen = state.projects.find((p) => p.path === desired)?.path || state.projects[0].path;
+  state.activeProject = chosen;
+  if (chosen !== state.config.activeProject) {
+    state.config = await saveConfig({ activeProject: chosen });
+  }
+  populateSelect(
+    selectProject,
+    state.projects.map((p) => ({ value: p.path, label: p.name })),
+    chosen
+  );
+  await notifyProjectChange();
+}
+
+async function connectAndRefresh() {
+  statusText.textContent = 'Checking…';
+  try {
+    const health = await checkHealth(state.config.apiUrl);
+    state.features = new Set(Array.isArray(health?.loaded_features) ? health.loaded_features : []);
+    const ver = health?.core_version ? `v${health.core_version}` : 'Online';
+    setStatus(true, ver);
+    await loadProjects();
+  } catch (err) {
+    state.features = new Set();
+    setStatus(false, 'Offline', err.message);
+    await loadProjects();
+  }
+  tabs.clip.onHealthChange();
+  tabs.media.onHealthChange();
+  tabs.scripts.onHealthChange();
+  await tabs.download.onHealthChange();
+}
+
+async function refreshActiveTab() {
+  try {
+    if (IS_FLOATING_WINDOW) {
+      const extOrigin = `chrome-extension://${chrome.runtime.id}`;
+      const activeTabs = (await chrome.tabs.query({ active: true })).filter(
+        (t) => typeof t.url === 'string' && !t.url.startsWith(extOrigin)
+      );
+      const normalIds = new Set(
+        (await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => [])).map((w) => w.id)
+      );
+      state.currentTab = activeTabs.find((t) => normalIds.has(t.windowId)) || activeTabs[0] || null;
+    } else {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      state.currentTab = tab || null;
+    }
+    tabs.links.onTabChange(state.currentTab);
+  } catch {
+    state.currentTab = null;
+  }
+}
+
+async function checkPendingClip() {
+  const clip = await consumePendingClip();
+  if (!clip || !clip.text) return;
+  tabs.clip.loadClip({
+    text: clip.text,
+    sourceLabel: clip.sourceTitle || clip.sourceUrl || 'Web selection',
+    forceMode: clip.mode || 'auto',
+  });
+  switchTab('clip');
+}
+
+for (const btn of tabBtns) {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+}
+
+selectProject.addEventListener('change', async () => {
+  state.activeProject = selectProject.value;
+  state.config = await saveConfig({ activeProject: state.activeProject });
+  await notifyProjectChange();
+});
+
+btnRefresh.addEventListener('click', () => connectAndRefresh());
+statusPill.addEventListener('click', () => connectAndRefresh());
+btnRetry.addEventListener('click', () => connectAndRefresh());
+
+btnTheme.addEventListener('click', async () => {
+  const next = state.config.theme === 'dark' ? 'light' : 'dark';
+  state.config = await saveConfig({ theme: next });
+  applyTheme(next);
+});
+
+btnOpenApp.addEventListener('click', async () => {
+  const q = state.activeProject ? `/?project=${encodeURIComponent(state.activeProject)}` : '/';
+  const url = `${state.config.appUrl}${q}`;
+  let origin = '';
+  try {
+    origin = new URL(state.config.appUrl).origin;
+  } catch {
+    origin = '';
+  }
+  await openOrFocusUrl(url, { matchOrigin: origin }).catch(() => {});
+});
+
+btnSettings.addEventListener('click', () => {
+  inputApiUrl.value = state.config.apiUrl;
+  inputAppUrl.value = state.config.appUrl;
+  settingsDrawer.classList.toggle('hidden');
+});
+
+btnSettingsCancel.addEventListener('click', () => settingsDrawer.classList.add('hidden'));
+
+btnSettingsSave.addEventListener('click', async () => {
+  state.config = await saveConfig({ apiUrl: inputApiUrl.value, appUrl: inputAppUrl.value });
+  inputApiUrl.value = state.config.apiUrl;
+  inputAppUrl.value = state.config.appUrl;
+  settingsDrawer.classList.add('hidden');
+  toast('Saved local URLs');
+  await connectAndRefresh();
+});
+
+// Global drag-and-drop & image paste support anywhere in the companion panel
+let dragDepth = 0;
+function hasDroppablePayload(dt) {
+  if (!dt?.types) return false;
+  return (
+    dt.types.includes('Files') ||
+    dt.types.includes('text/uri-list') ||
+    dt.types.includes('text/html')
+  );
+}
+
+window.addEventListener('dragenter', (e) => {
+  if (!hasDroppablePayload(e.dataTransfer)) return;
+  dragDepth += 1;
+  dropOverlay.classList.remove('hidden');
+});
+
+window.addEventListener('dragover', (e) => {
+  if (!hasDroppablePayload(e.dataTransfer)) return;
+  e.preventDefault();
+});
+
+window.addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) dropOverlay.classList.add('hidden');
+});
+
+window.addEventListener(
+  'drop',
+  () => {
+    dragDepth = 0;
+    dropOverlay.classList.add('hidden');
+  },
+  true
+);
+
+window.addEventListener('drop', async (e) => {
+  dragDepth = 0;
+  dropOverlay.classList.add('hidden');
+  if (!hasDroppablePayload(e.dataTransfer)) return;
+  // Ignore plain text drops into text inputs/textareas
+  if (
+    !e.dataTransfer.files?.length &&
+    (e.target?.tagName === 'TEXTAREA' || e.target?.tagName === 'INPUT')
+  ) {
+    return;
+  }
+  e.preventDefault();
+  switchTab('clip');
+  tabs.clip.setMode('media');
+  await tabs.media.handleDrop(e.dataTransfer);
+});
+
+window.addEventListener('paste', async (e) => {
+  const items = Array.from(e.clipboardData?.items || []);
+  const imageFiles = items
+    .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+    .map((item) => item.getAsFile())
+    .filter(Boolean);
+  if (imageFiles.length === 0) return;
+  e.preventDefault();
+  switchTab('clip');
+  tabs.clip.setMode('media');
+  await tabs.media.uploadPastedFiles(imageFiles);
+});
+
+chrome.tabs.onActivated.addListener(() => refreshActiveTab());
+chrome.tabs.onUpdated.addListener((_id, changeInfo, tab) => {
+  if (tab.active && (changeInfo.url || changeInfo.title || changeInfo.status === 'complete')) {
+    refreshActiveTab();
+  }
+});
+
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== 'local') return;
+  if (changes.pendingClip?.newValue) {
+    await checkPendingClip();
+  }
+  if (changes.projectBookmarks) {
+    await tabs.links.onBookmarksChanged();
+  }
+  if (changes.activeProject?.newValue && changes.activeProject.newValue !== state.activeProject) {
+    state.activeProject = changes.activeProject.newValue;
+    selectProject.value = state.activeProject;
+    await notifyProjectChange();
+  }
+});
+
+async function bootstrap() {
+  state.config = await getConfig();
+  state.activeProject = state.config.activeProject;
+  applyTheme(state.config.theme);
+  await refreshActiveTab();
+  await connectAndRefresh();
+  await checkPendingClip();
+}
+
+bootstrap();

@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fstudio Companion</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="sidepanel.css" />
+    <link rel="stylesheet" href="components.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <img src="../icons/icon-32.png" alt="Fstudio" class="brand-icon" width="20" height="20" />
+          <span class="brand-name">Fstudio</span>
+          <button type="button" id="status-pill" class="status-pill status-checking" title="Click to reconnect">
+            <span class="status-dot"></span>
+            <span id="status-text">Checking…</span>
+          </button>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="btn-theme" class="icon-btn" title="Toggle dark/light theme" aria-label="Toggle theme">
+            <span id="theme-icon">☾</span>
+          </button>
+          <button type="button" id="btn-open-app" class="icon-btn" title="Open or focus Fstudio tab" aria-label="Open Fstudio">
+            ↗
+          </button>
+          <button type="button" id="btn-settings" class="icon-btn" title="Connection settings" aria-label="Settings">
+            ⚙
+          </button>
+        </div>
+      </header>
+
+      <section id="settings-drawer" class="settings-drawer hidden" aria-label="Connection settings">
+        <div class="field">
+          <label for="input-api-url">Backend API URL (localhost only)</label>
+          <input id="input-api-url" type="url" class="input mono" placeholder="http://127.0.0.1:8000" />
+        </div>
+        <div class="field">
+          <label for="input-app-url">Fstudio Web UI URL</label>
+          <input id="input-app-url" type="url" class="input mono" placeholder="http://127.0.0.1:5173" />
+        </div>
+        <div class="row-end">
+          <button type="button" id="btn-settings-cancel" class="btn btn-subtle btn-xs">Close</button>
+          <button type="button" id="btn-settings-save" class="btn btn-primary btn-xs">Save &amp; Reconnect</button>
+        </div>
+      </section>
+
+      <div class="project-bar">
+        <label for="select-project" class="project-label">Project</label>
+        <select id="select-project" class="select flex-1" aria-label="Active Fstudio project">
+          <option value="">Loading projects…</option>
+        </select>
+        <button type="button" id="btn-refresh" class="icon-btn" title="Refresh projects &amp; status" aria-label="Refresh">
+          ↻
+        </button>
+      </div>
+
+      <div id="offline-banner" class="banner banner-warn hidden">
+        <div class="banner-body">
+          <strong>Fstudio is offline.</strong>
+          <span id="offline-msg">Start Fstudio (run_gpu.sh / run_gpu.bat) and click Retry.</span>
+        </div>
+        <button type="button" id="btn-retry" class="btn btn-subtle btn-xs">Retry</button>
+      </div>
+
+      <nav class="tab-bar" role="tablist" aria-label="Companion sections">
+        <button type="button" class="tab-btn active" role="tab" data-tab="links" aria-selected="true">
+          AI &amp; Links
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="clip" aria-selected="false">
+          Save / Drop
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="scripts" aria-selected="false">
+          Scripts
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="download" aria-selected="false">
+          Download
+        </button>
+      </nav>
+
+      <main class="main-scroll">
+        <!-- Tab 1: AI & Links -->
+        <section id="panel-links" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Quick Launch beside Panel</span>
+              <span class="hint">Shift+click = new tab</span>
+            </div>
+            <div id="ai-launch-grid" class="ai-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Current Tab</span>
+            </div>
+            <div id="current-tab-title" class="truncate text-strong">No active webpage</div>
+            <div id="current-tab-url" class="truncate mono muted-xs">—</div>
+            <div class="row-gap mt-2">
+              <button type="button" id="btn-pin-current" class="btn btn-primary btn-xs flex-1">
+                + Pin to Project
+              </button>
+              <button type="button" id="btn-send-current-dl" class="btn btn-secondary btn-xs">
+                Download →
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Saved Project Links</span>
+              <span id="links-count" class="badge">0</span>
+            </div>
+            <form id="form-add-link" class="add-link-form">
+              <input id="input-link-title" type="text" class="input input-xs" placeholder="Label (e.g. Script chat)" />
+              <div class="row-gap">
+                <input id="input-link-url" type="url" class="input input-xs mono flex-1" placeholder="https://…" />
+                <button type="submit" class="btn btn-secondary btn-xs">Add</button>
+              </div>
+            </form>
+            <div id="bookmarks-list" class="stack-list"></div>
+          </div>
+        </section>
+
+        <!-- Tab 2: Save / Drop -->
+        <section id="panel-clip" class="tab-panel hidden" role="tabpanel">
+          <div class="card">
+            <div class="segmented" role="group" aria-label="Save mode">
+              <button type="button" id="clip-mode-script" class="seg-btn active">Script</button>
+              <button type="button" id="clip-mode-media" class="seg-btn">Image / File</button>
+              <button type="button" id="clip-mode-preset" class="seg-btn">JSON</button>
+            </div>
+
+            <div id="clip-text-wrap">
+              <div id="clip-source-chip" class="source-chip hidden">
+                <span id="clip-source-text" class="truncate"></span>
+                <button type="button" id="clip-source-clear" class="chip-x" aria-label="Dismiss">×</button>
+              </div>
+
+              <div class="row-between mt-2">
+                <div class="row-gap">
+                  <button type="button" id="btn-clip-paste" class="btn btn-secondary btn-xs">Paste</button>
+                  <button type="button" id="btn-clip-clear" class="btn btn-subtle btn-xs">Clear</button>
+                </div>
+                <span id="clip-metrics" class="muted-xs mono">0 words</span>
+              </div>
+
+              <div id="clip-json-hint" class="inline-note hidden">
+                <span>Subtitle preset JSON detected.</span>
+                <button type="button" id="btn-switch-preset" class="link-btn">Switch to JSON mode</button>
+              </div>
+
+              <textarea
+                id="textarea-clip"
+                class="textarea mt-2"
+                rows="10"
+                placeholder="Click Copy in Gemini or ChatGPT, then click Paste here (preserves all newlines &amp; Bangla text)…"
+              ></textarea>
+
+              <div id="clip-script-fields" class="stack-sm mt-2">
+                <div class="field">
+                  <label for="select-clip-folder">Save to folder</label>
+                  <select id="select-clip-folder" class="select"></select>
+                </div>
+                <div class="field">
+                  <label for="input-clip-filename">Filename (auto-numbered if exists)</label>
+                  <div class="row-gap">
+                    <input id="input-clip-filename" type="text" class="input flex-1 mono" placeholder="gemini_script" />
+                    <select id="select-clip-ext" class="select w-ext"></select>
+                  </div>
+                </div>
+                <button type="button" id="btn-clip-save" class="btn btn-primary w-full">
+                  Save New File to Project
+                </button>
+              </div>
+
+              <div id="clip-preset-fields" class="stack-sm mt-2 hidden">
+                <p class="muted-xs">
+                  Paste a single <code class="mono">fstudio.subtitle_preset.v3</code> JSON object or array. Markdown code fences are stripped automatically.
+                </p>
+                <label class="check-row">
+                  <input id="check-preset-replace" type="checkbox" />
+                  <span>Replace existing preset with the same name</span>
+                </label>
+                <button type="button" id="btn-preset-import" class="btn btn-primary w-full">
+                  Import to Subtitle Studio
+                </button>
+              </div>
+            </div>
+
+            <div id="clip-media-fields" class="stack-sm mt-2 hidden">
+              <div id="media-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop or browse images and files">
+                <div class="dropzone-title">Drop images or files here</div>
+                <div class="muted-xs">From PC, public web images, or press Ctrl+V after "Copy image" in Gemini/ChatGPT</div>
+                <div class="row-gap mt-2" style="justify-content: center;">
+                  <button type="button" id="btn-media-browse" class="btn btn-primary btn-xs">Choose Files</button>
+                  <button type="button" id="btn-media-paste" class="btn btn-secondary btn-xs">Paste Image</button>
+                </div>
+                <input
+                  id="input-media-files"
+                  type="file"
+                  class="hidden"
+                  multiple
+                  accept="image/*,video/*,audio/*,.srt,.vtt,.md,.txt,.json"
+                />
+              </div>
+
+              <div id="media-hint" class="inline-note hidden"></div>
+              <div id="media-upload-status" class="muted-xs hidden"></div>
+
+              <div class="field">
+                <label for="select-media-folder">Upload to folder</label>
+                <select id="select-media-folder" class="select"></select>
+              </div>
+              <div class="field">
+                <label for="input-media-prefix">Optional filename prefix (never overwrites)</label>
+                <input id="input-media-prefix" type="text" class="input mono" placeholder="e.g. scene_01" />
+              </div>
+
+              <div class="card-head mt-1">
+                <span class="card-title">Project Images (Copy → Paste in AI)</span>
+                <span id="media-gallery-count" class="badge">0</span>
+              </div>
+              <div id="media-gallery-grid" class="img-grid"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Scripts -->
+        <section id="panel-scripts" class="tab-panel hidden" role="tabpanel">
+          <div id="scripts-list-view" class="card">
+            <div class="card-head">
+              <span class="card-title">Project Text &amp; Scripts</span>
+              <span id="scripts-count" class="badge">0</span>
+            </div>
+            <input id="input-scripts-search" type="search" class="input input-xs" placeholder="Filter scripts, prompts, .srt…" />
+            <div id="scripts-list" class="stack-list mt-2"></div>
+          </div>
+
+          <div id="scripts-editor-view" class="card hidden">
+            <div class="row-between">
+              <button type="button" id="btn-script-back" class="btn btn-subtle btn-xs">← Back</button>
+              <span id="script-editor-dirty" class="badge hidden">Unsaved</span>
+            </div>
+            <div id="script-editor-name" class="truncate text-strong mt-2"></div>
+            <div id="script-editor-path" class="truncate mono muted-xs"></div>
+
+            <div class="row-gap mt-2">
+              <select id="select-prompt-template" class="select select-xs flex-1" aria-label="Copy prompt mode"></select>
+              <button type="button" id="btn-script-copy" class="btn btn-primary btn-xs">Copy</button>
+            </div>
+
+            <textarea id="textarea-script-editor" class="textarea mt-2" rows="13"></textarea>
+
+            <div class="row-gap mt-2">
+              <button type="button" id="btn-script-save" class="btn btn-secondary btn-xs flex-1">
+                Save Changes
+              </button>
+              <button type="button" id="btn-script-to-clip" class="btn btn-subtle btn-xs" title="Send copy to Save / Clip tab to save under a new name">
+                Save as New…
+              </button>
+            </div>
+            <div id="script-readonly-note" class="muted-xs mt-1 hidden">
+              Install the Script Editor module in Fstudio to save edits in-place (you can still copy or Save as New).
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 4: Download -->
+        <section id="panel-download" class="tab-panel hidden" role="tabpanel">
+          <div id="dl-missing-banner" class="banner banner-warn hidden">
+            <div class="banner-body">
+              <strong>URL Downloader not installed.</strong>
+              <span>Install it from Fstudio → Studio Manager to queue downloads.</span>
+            </div>
+          </div>
+
+          <form id="form-download" class="card stack-sm">
+            <div class="row-between">
+              <span class="card-title">Send to URL Downloader</span>
+              <button type="button" id="btn-dl-use-tab" class="link-btn">Use current tab</button>
+            </div>
+            <input id="input-dl-url" type="url" class="input mono" placeholder="https://www.youtube.com/watch?v=…" required />
+
+            <div class="segmented" role="group" aria-label="Media type">
+              <button type="button" class="seg-btn active" data-dl-type="video">Video</button>
+              <button type="button" class="seg-btn" data-dl-type="audio">Audio</button>
+              <button type="button" class="seg-btn" data-dl-type="image">Image</button>
+            </div>
+
+            <div id="dl-format-row" class="field">
+              <label for="select-dl-format">Format</label>
+              <select id="select-dl-format" class="select"></select>
+            </div>
+
+            <div class="grid-2">
+              <div id="dl-quality-row" class="field">
+                <label for="select-dl-quality">Quality</label>
+                <select id="select-dl-quality" class="select"></select>
+              </div>
+              <div class="field">
+                <label for="input-dl-subfolder">+Subfolder</label>
+                <input id="input-dl-subfolder" type="text" class="input mono" placeholder="optional" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="select-dl-folder">Save to folder</label>
+              <select id="select-dl-folder" class="select"></select>
+            </div>
+
+            <label id="dl-keep-row" class="check-row">
+              <input id="check-dl-keep" type="checkbox" />
+              <span>Also keep original .mp4</span>
+            </label>
+
+            <button type="submit" id="btn-dl-submit" class="btn btn-primary w-full">
+              + Queue Download
+            </button>
+          </form>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Queue</span>
+              <div class="row-gap">
+                <span id="dl-queue-count" class="badge">0</span>
+                <button type="button" id="btn-dl-clear" class="link-btn hidden">Clear</button>
+              </div>
+            </div>
+            <div id="dl-queue-list" class="stack-list"></div>
+          </div>
+        </section>
+      </main>
+
+      <div id="global-drop-overlay" class="drop-overlay hidden" aria-hidden="true">
+        <div class="drop-overlay-box">Drop image or file to save to Fstudio</div>
+      </div>
+
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="sidepanel.js"></script>
+  </body>
+</html>
