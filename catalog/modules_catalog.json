@@ -209,6 +209,52 @@
     },
     {
       "schema_version": "fstudio.module.v1",
+      "id": "voice_recorder",
+      "name": "Voice Recorder",
+      "version": "1.0.0",
+      "category": "Media & Audio",
+      "tagline": "Studio mic recorder, mini teleprompter & audio polish",
+      "description": "Record clean or raw voiceovers straight into your project with a scrolling script teleprompter, smart script-to-filename naming, live dBFS level meter, waveform trim, format/bit-depth selection (16/24/32-bit WAV, FLAC, MP3, AAC, Raw), and modular FFmpeg audio polish.",
+      "icon": "Mic",
+      "accent": "text-accent",
+      "order": 42,
+      "requires_gpu": false,
+      "min_core_version": "0.3.0",
+      "ui_slots": {
+        "sidebar": {
+          "label": "Voice Recorder",
+          "mode": "deck"
+        },
+        "deck": "VoiceRecorderDeck"
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "hooks": "backend/hooks.py",
+        "api_prefix": "/api/recorder",
+        "job_namespace": "recorder"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "core",
+        "python_packages": [],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.03,
+        "python_deps": 0,
+        "default_model": 0
+      },
+      "models": [],
+      "db_tables": [],
+      "restart_on_uninstall": "never",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/voice_recorder.zip",
+      "sha256": "4acbdeb4d899bcbcdd4d1f12167d71175b7262177334cf212b70976ee10f1a5a"
+    },
+    {
+      "schema_version": "fstudio.module.v1",
       "id": "subtitles",
       "name": "Subtitle Studio",
       "version": "3.2.0",
