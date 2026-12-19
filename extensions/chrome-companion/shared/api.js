@@ -163,6 +163,43 @@ export async function clearDownloadJobs(apiUrl) {
   return apiFetch(apiUrl, '/api/downloader/jobs/clear', { method: 'DELETE' });
 }
 
+export async function resolveLicenseUrl(apiUrl, url) {
+  return apiFetch(apiUrl, '/api/licenses/resolve-url', {
+    method: 'POST',
+    body: JSON.stringify({ url }),
+  });
+}
+
+export async function checkDuplicateLicense(apiUrl, projectPath, url) {
+  const qs = `project=${encodeURIComponent(projectPath)}&url=${encodeURIComponent(url)}`;
+  return apiFetch(apiUrl, `/api/licenses/check-duplicate?${qs}`, { method: 'GET' });
+}
+
+export async function captureLicensedAsset(apiUrl, formData) {
+  let res;
+  try {
+    res = await fetch(`${apiUrl}/api/licenses/capture`, {
+      method: 'POST',
+      body: formData,
+    });
+  } catch {
+    throw new Error(`Cannot reach Fstudio at ${apiUrl}. Make sure Fstudio is running.`);
+  }
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { detail: text };
+  }
+  if (!res.ok) {
+    const err = new Error(formatApiError(data, `Save failed (HTTP ${res.status})`));
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
 export function collectFolders(projectNode) {
   if (!projectNode) return [];
   const list = [{ label: `${projectNode.name} (Root)`, path: projectNode.path }];
@@ -183,7 +220,7 @@ export function collectScriptFiles(projectNode) {
   const files = [];
   const walk = (node, folderLabel = '') => {
     for (const child of node.children || []) {
-      if (child.type === 'folder' && !child.name.startsWith('.')) {
+      if (child.type === 'folder' && !child.name.startsWith('.') && child.name !== 'license_proof') {
         walk(child, folderLabel ? `${folderLabel}/${child.name}` : child.name);
       } else if (child.type === 'file') {
         const dot = child.name.lastIndexOf('.');
@@ -203,7 +240,12 @@ export function collectImageFiles(projectNode) {
   const files = [];
   const walk = (node, folderLabel = '') => {
     for (const child of node.children || []) {
-      if (child.type === 'folder' && !child.name.startsWith('.')) {
+      if (
+        child.type === 'folder' &&
+        !child.name.startsWith('.') &&
+        child.name !== 'license_proof' &&
+        child.name !== 'Licensed_Assets'
+      ) {
         walk(child, folderLabel ? `${folderLabel}/${child.name}` : child.name);
       } else if (child.type === 'file') {
         const dot = child.name.lastIndexOf('.');

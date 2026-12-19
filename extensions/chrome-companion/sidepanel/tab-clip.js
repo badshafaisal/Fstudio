@@ -199,6 +199,7 @@ export function initClipTab(ctx) {
     onProjectChange: refreshFolders,
     onHealthChange: updateButtons,
     setMode,
+    getMode: () => mode,
     loadClip: ({ text, sourceLabel = '', suggestedName = '', forceMode = 'auto' }) => {
       textarea.value = String(text || '');
       setSource(sourceLabel);

@@ -16,6 +16,8 @@ PROJECT_TEMPLATES: dict[str, dict] = {
             "04_Images_and_Thumbnails",
             "04_Images_and_Thumbnails/Thumbnails",
             "04_Images_and_Thumbnails/Assets",
+            "04_Images_and_Thumbnails/Licensed_Assets",
+            "04_Images_and_Thumbnails/Licensed_Assets/license_proof",
             "05_Subtitles",
             "06_Exports",
         ],

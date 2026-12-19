@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Fstudio Companion",
-  "version": "1.1.0",
-  "description": "Use Gemini, ChatGPT, and the web side-by-side with Fstudio. Save scripts, import subtitle presets, pin project links, and queue downloads in one click.",
+  "version": "1.3.1",
+  "description": "Use Gemini, ChatGPT, and the web side-by-side with Fstudio. Save scripts, log Public Domain/licensed images with proof screenshots, import subtitle presets, and queue downloads in one click.",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -30,12 +30,17 @@
     "contextMenus",
     "storage",
     "tabs",
+    "scripting",
     "notifications",
     "alarms"
   ],
   "host_permissions": [
     "http://127.0.0.1/*",
     "http://localhost/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
   ],
   "commands": {
     "open-side-panel": {

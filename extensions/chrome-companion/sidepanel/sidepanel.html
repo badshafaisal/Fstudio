@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="sidepanel.css" />
     <link rel="stylesheet" href="components.css" />
+    <link rel="stylesheet" href="licensed.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -190,12 +191,16 @@
             </div>
 
             <div id="clip-media-fields" class="stack-sm mt-2 hidden">
-              <div id="media-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop or browse images and files">
-                <div class="dropzone-title">Drop images or files here</div>
-                <div class="muted-xs">From PC, public web images, or press Ctrl+V after "Copy image" in Gemini/ChatGPT</div>
+              <!-- Box 1: Normal Image (Instant save to Assets/) -->
+              <div id="media-dropzone" class="dropzone dropzone-normal" tabindex="0" role="button" aria-label="Normal image drop">
+                <div class="drop-badge-row">
+                  <span class="drop-kicker kicker-info">Box 1 · Normal Asset</span>
+                  <span class="muted-xs">Instant → Assets/</span>
+                </div>
+                <div class="dropzone-title">Drop normal images or Ctrl+V</div>
                 <div class="row-gap mt-2" style="justify-content: center;">
-                  <button type="button" id="btn-media-browse" class="btn btn-primary btn-xs">Choose Files</button>
-                  <button type="button" id="btn-media-paste" class="btn btn-secondary btn-xs">Paste Image</button>
+                  <button type="button" id="btn-media-browse" class="btn btn-secondary btn-xs">Choose Files</button>
+                  <button type="button" id="btn-media-paste" class="btn btn-subtle btn-xs">Paste Image</button>
                 </div>
                 <input
                   id="input-media-files"
@@ -206,17 +211,124 @@
                 />
               </div>
 
+              <!-- Box 2: Licensed / Public Domain Image + Proof Screenshot -->
+              <div id="licensed-dropzone" class="dropzone dropzone-licensed" tabindex="0" role="button" aria-label="Licensed image drop">
+                <div class="drop-badge-row">
+                  <span class="drop-kicker kicker-accent">Box 2 · Licensed / Public Domain</span>
+                  <span class="muted-xs">Licensed_Assets/ + CSV</span>
+                </div>
+                <div class="dropzone-title">Drop licensed image + Page URL &amp; Proof</div>
+                <div class="row-gap mt-2" style="justify-content: center;">
+                  <button type="button" id="btn-licensed-open" class="btn btn-primary btn-xs">+ Log from Current Tab</button>
+                </div>
+                <input
+                  id="input-licensed-img"
+                  type="file"
+                  class="hidden"
+                  accept="image/*,video/*"
+                />
+              </div>
+
+              <!-- Expandable Compact Licensed Intake Form (Auto + Manual for ANY website) -->
+              <form id="form-licensed" class="licensed-form hidden">
+                <div class="row-between">
+                  <span class="card-title">Licensed Asset + Proof</span>
+                  <button type="button" id="btn-licensed-close" class="chip-x" aria-label="Close">×</button>
+                </div>
+
+                <div class="grid-2 mt-1">
+                  <div class="mini-preview-box">
+                    <img id="licensed-img-thumb" class="mini-preview-img hidden" alt="Asset preview" />
+                    <span id="licensed-img-label" class="muted-xs truncate">Drop/pick image</span>
+                    <div class="row-gap" style="justify-content: center; flex-wrap: wrap;">
+                      <button type="button" id="btn-licensed-paste-img" class="btn btn-secondary btn-xxs">Paste Img</button>
+                      <button type="button" id="btn-licensed-pick-img" class="btn btn-subtle btn-xxs">File</button>
+                    </div>
+                  </div>
+                  <div id="licensed-proof-slot" class="mini-preview-box proof-slot" tabindex="0" title="Click & Ctrl+V to paste proof screenshot">
+                    <img id="licensed-proof-thumb" class="mini-preview-img hidden" alt="Proof preview" />
+                    <span id="licensed-proof-label" class="muted-xs truncate">No proof yet</span>
+                    <div class="row-gap" style="justify-content: center; flex-wrap: wrap;">
+                      <button type="button" id="btn-licensed-capture-tab" class="btn btn-primary btn-xxs">Capture Tab</button>
+                      <button type="button" id="btn-licensed-paste-proof" class="btn btn-secondary btn-xxs">Paste</button>
+                      <button type="button" id="btn-licensed-browse-proof" class="btn btn-subtle btn-xxs">File</button>
+                    </div>
+                    <input id="input-licensed-proof" type="file" class="hidden" accept="image/*" />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <div class="row-between">
+                    <label for="input-licensed-page-url">Source Page URL (webpage, NOT bare .jpg)</label>
+                    <div class="row-gap">
+                      <a id="link-licensed-wayback" class="wayback-link hidden" target="_blank" rel="noreferrer" title="Save Source Page to Wayback Machine">Wayback ↗</a>
+                      <button type="button" id="btn-licensed-use-tab" class="link-btn">Use tab</button>
+                    </div>
+                  </div>
+                  <div class="row-gap">
+                    <input id="input-licensed-page-url" type="text" class="input input-xs mono flex-1" placeholder="https://..." />
+                    <button type="button" id="btn-licensed-autofill" class="btn btn-secondary btn-xs">Auto-Fill</button>
+                  </div>
+                </div>
+
+                <div id="licensed-risky-warn" class="inline-note inline-note-danger hidden"></div>
+                <div id="licensed-dup-warn" class="inline-note inline-note-warn hidden"></div>
+                <div id="licensed-warn" class="inline-note hidden"></div>
+
+                <div class="field">
+                  <label for="input-licensed-filename">File Name</label>
+                  <input id="input-licensed-filename" type="text" class="input input-xs mono" placeholder="01_earhart_1920.jpg" />
+                </div>
+
+                <div class="field">
+                  <label for="input-licensed-source">Original Source / Archive ID</label>
+                  <input id="input-licensed-source" type="text" class="input input-xs" placeholder="Library of Congress (hec.36880)" />
+                </div>
+
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="input-licensed-type">License Type</label>
+                    <input id="input-licensed-type" type="text" list="ext-license-presets" class="input input-xs" placeholder="Unverified (fill or pick)" />
+                  </div>
+                  <div class="field">
+                    <label for="input-licensed-time">Video Time (opt.)</label>
+                    <input id="input-licensed-time" type="text" class="input input-xs mono" placeholder="00:05 - 00:08" />
+                  </div>
+                </div>
+
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="input-licensed-author">Author / Creator</label>
+                    <input id="input-licensed-author" type="text" class="input input-xs" placeholder="For CC BY credit" />
+                  </div>
+                  <div class="field">
+                    <label for="input-licensed-changes">Changes Made</label>
+                    <input id="input-licensed-changes" type="text" class="input input-xs" placeholder="Cropped, color graded" />
+                  </div>
+                </div>
+
+                <button type="submit" id="btn-licensed-save" class="btn btn-primary w-full">
+                  Save to Licensed_Assets &amp; CSV
+                </button>
+                <datalist id="ext-license-presets"></datalist>
+              </form>
+
               <div id="media-hint" class="inline-note hidden"></div>
               <div id="media-upload-status" class="muted-xs hidden"></div>
 
-              <div class="field">
-                <label for="select-media-folder">Upload to folder</label>
-                <select id="select-media-folder" class="select"></select>
-              </div>
-              <div class="field">
-                <label for="input-media-prefix">Optional filename prefix (never overwrites)</label>
-                <input id="input-media-prefix" type="text" class="input mono" placeholder="e.g. scene_01" />
-              </div>
+              <details class="compact-details">
+                <summary>Normal Asset Folder &amp; Prefix Options</summary>
+                <div class="stack-sm mt-2">
+                  <div class="field">
+                    <label for="select-media-folder">Box 1 upload folder</label>
+                    <select id="select-media-folder" class="select select-xs"></select>
+                  </div>
+                  <div class="field">
+                    <label for="input-media-prefix">Optional filename prefix</label>
+                    <input id="input-media-prefix" type="text" class="input input-xs mono" placeholder="e.g. scene_01" />
+                  </div>
+                </div>
+              </details>
 
               <div class="card-head mt-1">
                 <span class="card-title">Project Images (Copy → Paste in AI)</span>
@@ -334,7 +446,14 @@
       </main>
 
       <div id="global-drop-overlay" class="drop-overlay hidden" aria-hidden="true">
-        <div class="drop-overlay-box">Drop image or file to save to Fstudio</div>
+        <div id="overlay-drop-normal" class="drop-overlay-box drop-overlay-normal">
+          <div class="drop-overlay-title">Box 1 · Normal Asset</div>
+          <div class="muted-xs">Instant save → Assets/</div>
+        </div>
+        <div id="overlay-drop-licensed" class="drop-overlay-box drop-overlay-licensed">
+          <div class="drop-overlay-title">Box 2 · Licensed / Public Domain</div>
+          <div class="muted-xs">Opens Proof &amp; URL form → Licensed_Assets/</div>
+        </div>
       </div>
 
       <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>

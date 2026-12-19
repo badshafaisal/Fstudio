@@ -3,6 +3,7 @@ import { consumePendingClip, getConfig, saveConfig } from '../shared/storage.js'
 import { $, IS_FLOATING_WINDOW, createToaster, openOrFocusUrl, populateSelect } from './dom.js';
 import { initClipTab } from './tab-clip.js';
 import { initDownloadTab } from './tab-download.js';
+import { initLicensedBox } from './tab-licensed.js';
 import { initLinksTab } from './tab-links.js';
 import { initMediaTab } from './tab-media.js';
 import { initScriptsTab } from './tab-scripts.js';
@@ -25,6 +26,8 @@ const offlineMsg = $('offline-msg');
 const btnRetry = $('btn-retry');
 const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
 const dropOverlay = $('global-drop-overlay');
+const overlayDropNormal = $('overlay-drop-normal');
+const overlayDropLicensed = $('overlay-drop-licensed');
 const toast = createToaster($('toast'));
 
 const state = {
@@ -70,6 +73,7 @@ const ctx = {
   hasFeature: (name) => state.features.has(name),
   getActiveProjectNode: () => state.projects.find((p) => p.path === state.activeProject) || null,
   refreshTree: () => loadProjects(),
+  refreshActiveTab: () => refreshActiveTab(),
   sendUrlToDownloader: (url) => {
     tabs.download.setUrl(url);
     switchTab('download');
@@ -84,6 +88,7 @@ const tabs = {
   links: initLinksTab(ctx),
   clip: initClipTab(ctx),
   media: initMediaTab(ctx),
+  licensed: initLicensedBox(ctx),
   scripts: initScriptsTab(ctx),
   download: initDownloadTab(ctx),
 };
@@ -140,6 +145,7 @@ async function connectAndRefresh() {
   }
   tabs.clip.onHealthChange();
   tabs.media.onHealthChange();
+  tabs.licensed.onHealthChange();
   tabs.scripts.onHealthChange();
   await tabs.download.onHealthChange();
 }
@@ -225,9 +231,11 @@ btnSettingsSave.addEventListener('click', async () => {
   await connectAndRefresh();
 });
 
-// Global drag-and-drop & image paste support anywhere in the companion panel
+// Smart Dual Drop Routing:
+// - When already on Save/Drop -> Image/File, NEVER cover Box 1 & Box 2 with an overlay (drop directly into either box!).
+// - When on another tab, show a split 2-half overlay so user chooses Normal Asset vs Licensed Asset cleanly.
 let dragDepth = 0;
-function hasDroppablePayload(dt) {
+function hasImageOrFilePayload(dt) {
   if (!dt?.types) return false;
   return (
     dt.types.includes('Files') ||
@@ -236,46 +244,79 @@ function hasDroppablePayload(dt) {
   );
 }
 
+function isOnMediaSubtab() {
+  return state.activeTabId === 'clip' && tabs.clip.getMode() === 'media';
+}
+
+function hideOverlay() {
+  dragDepth = 0;
+  dropOverlay.classList.add('hidden');
+  overlayDropNormal.classList.remove('drop-overlay-hover');
+  overlayDropLicensed.classList.remove('drop-overlay-hover');
+}
+
 window.addEventListener('dragenter', (e) => {
-  if (!hasDroppablePayload(e.dataTransfer)) return;
+  if (!hasImageOrFilePayload(e.dataTransfer)) return;
   dragDepth += 1;
-  dropOverlay.classList.remove('hidden');
+  if (!isOnMediaSubtab()) {
+    dropOverlay.classList.remove('hidden');
+  }
 });
 
 window.addEventListener('dragover', (e) => {
-  if (!hasDroppablePayload(e.dataTransfer)) return;
+  if (!hasImageOrFilePayload(e.dataTransfer)) return;
   e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
 });
 
-window.addEventListener('dragleave', () => {
-  dragDepth = Math.max(0, dragDepth - 1);
-  if (dragDepth === 0) dropOverlay.classList.add('hidden');
-});
-
-window.addEventListener(
-  'drop',
-  () => {
-    dragDepth = 0;
-    dropOverlay.classList.add('hidden');
-  },
-  true
-);
-
-window.addEventListener('drop', async (e) => {
-  dragDepth = 0;
-  dropOverlay.classList.add('hidden');
-  if (!hasDroppablePayload(e.dataTransfer)) return;
-  // Ignore plain text drops into text inputs/textareas
-  if (
-    !e.dataTransfer.files?.length &&
-    (e.target?.tagName === 'TEXTAREA' || e.target?.tagName === 'INPUT')
-  ) {
+window.addEventListener('dragleave', (e) => {
+  if (e.relatedTarget === null) {
+    hideOverlay();
     return;
   }
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) hideOverlay();
+});
+
+window.addEventListener('dragend', hideOverlay);
+
+overlayDropNormal.addEventListener('dragover', (e) => {
   e.preventDefault();
+  e.stopPropagation();
+  overlayDropNormal.classList.add('drop-overlay-hover');
+});
+overlayDropNormal.addEventListener('dragleave', () => overlayDropNormal.classList.remove('drop-overlay-hover'));
+overlayDropNormal.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  hideOverlay();
   switchTab('clip');
   tabs.clip.setMode('media');
   await tabs.media.handleDrop(e.dataTransfer);
+});
+
+overlayDropLicensed.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  overlayDropLicensed.classList.add('drop-overlay-hover');
+});
+overlayDropLicensed.addEventListener('dragleave', () => overlayDropLicensed.classList.remove('drop-overlay-hover'));
+overlayDropLicensed.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  hideOverlay();
+  switchTab('clip');
+  tabs.clip.setMode('media');
+  await tabs.licensed.handleDrop(e.dataTransfer);
+});
+
+window.addEventListener('drop', (e) => {
+  hideOverlay();
+  if (!hasImageOrFilePayload(e.dataTransfer)) return;
+  e.preventDefault();
+  if (isOnMediaSubtab()) {
+    toast('Drop directly inside Box 1 (Normal) or Box 2 (Licensed)', 'err');
+  }
 });
 
 window.addEventListener('paste', async (e) => {
@@ -286,6 +327,9 @@ window.addEventListener('paste', async (e) => {
     .filter(Boolean);
   if (imageFiles.length === 0) return;
   e.preventDefault();
+  if (tabs.licensed.isOpen() && tabs.licensed.acceptPastedImage(imageFiles[0])) {
+    return;
+  }
   switchTab('clip');
   tabs.clip.setMode('media');
   await tabs.media.uploadPastedFiles(imageFiles);
@@ -297,6 +341,9 @@ chrome.tabs.onUpdated.addListener((_id, changeInfo, tab) => {
     refreshActiveTab();
   }
 });
+if (chrome.windows?.onFocusChanged) {
+  chrome.windows.onFocusChanged.addListener(() => refreshActiveTab());
+}
 
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local') return;

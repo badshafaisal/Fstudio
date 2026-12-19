@@ -480,6 +480,11 @@ body {
     cursor: not-allowed;
   }
 
+  .studio-field-slot > .studio-input {
+    width: 100%;
+    min-width: 0;
+  }
+
   /* Global Panel & Card Surfaces (CapCut Layered Minimalism) */
   .studio-panel {
     background-color: var(--bg-panel);

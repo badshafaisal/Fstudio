@@ -71,23 +71,42 @@ function makeUniqueFiles(rawFiles, existingNames, prefixRaw) {
   return out;
 }
 
-function extractDroppedUrl(dt) {
+function normalizeDroppedUrl(raw, baseUrl = '') {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.startsWith('data:image/')) return s;
+  if (s.startsWith('//')) return `https:${s}`;
+  if (s.startsWith('http://') || s.startsWith('https://')) return s;
+  if (baseUrl && (baseUrl.startsWith('http://') || baseUrl.startsWith('https://'))) {
+    try {
+      return new URL(s, baseUrl).href;
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+function extractDroppedUrl(dt, baseUrl = '') {
   const html = dt.getData('text/html') || '';
   if (html) {
     try {
       const doc = new DOMParser().parseFromString(html, 'text/html');
-      const src = doc.querySelector('img')?.getAttribute('src');
-      if (src) return src.trim();
+      const img = doc.querySelector('img');
+      const src = img?.getAttribute('src') || img?.getAttribute('data-src') || '';
+      const norm = normalizeDroppedUrl(src, baseUrl);
+      if (norm) return norm;
     } catch {
       // Ignore malformed HTML
     }
   }
   const uriList = dt.getData('text/uri-list') || '';
   for (const line of uriList.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (trimmed && !trimmed.startsWith('#')) return trimmed;
+    const norm = normalizeDroppedUrl(line, baseUrl);
+    if (norm && !line.trim().startsWith('#')) return norm;
   }
-  return '';
+  const plain = dt.getData('text/plain') || '';
+  return normalizeDroppedUrl(plain, baseUrl);
 }
 
 function dataUrlToFile(dataUrl) {
@@ -169,7 +188,12 @@ export function initMediaTab(ctx) {
       return;
     }
     const folders = collectFolders(project).map((f) => ({ value: f.path, label: f.label }));
-    const preferred = findPreferredFolder(project, ['04_Images_and_Thumbnails', '04_Images', '']);
+    const preferred = findPreferredFolder(project, [
+      '04_Images_and_Thumbnails/Assets',
+      '04_Images_and_Thumbnails',
+      '04_Images',
+      '',
+    ]);
     populateSelect(selectFolder, folders, preferred);
     updateControls();
   }
@@ -203,6 +227,8 @@ export function initMediaTab(ctx) {
       return;
     }
     for (const img of images.slice(0, 30)) {
+      if (img.path.includes('/license_proof/')) continue;
+      const isLicensed = img.path.includes('/Licensed_Assets/');
       const rawUrl = `${ctx.state.config.apiUrl}/api/projects/raw?path=${encodeURIComponent(img.path)}`;
       const tile = el('div', { className: 'img-tile', title: `${img.name} (${img.folderLabel})` }, [
         el('img', {
@@ -212,6 +238,7 @@ export function initMediaTab(ctx) {
           className: 'img-thumb',
           onClick: () => openOrFocusUrl(rawUrl, { forceNew: true }).catch(() => {}),
         }),
+        isLicensed ? el('span', { className: 'img-lic-pill', text: 'LIC' }) : null,
         el('button', {
           type: 'button',
           className: 'img-copy-btn',
@@ -278,7 +305,7 @@ export function initMediaTab(ctx) {
       await doUpload(dt.files);
       return true;
     }
-    const url = extractDroppedUrl(dt);
+    const url = extractDroppedUrl(dt, ctx.state.currentTab?.url || '');
     if (!url) return false;
     if (url.startsWith('data:image/')) {
       const file = dataUrlToFile(url);
@@ -372,6 +399,8 @@ export function initMediaTab(ctx) {
 
   dropzone.addEventListener('dragover', (e) => {
     e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
     dropzone.classList.add('dropzone-active');
   });
   dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dropzone-active'));

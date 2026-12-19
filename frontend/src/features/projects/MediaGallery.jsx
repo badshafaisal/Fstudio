@@ -40,14 +40,20 @@ function findFolderNode(root, targetPath) {
   return null
 }
 
-function collectFilesRecursive(node) {
+// Folders that remain clickable & accessible in the folder tree,
+// but are excluded from top-level aggregated Media / All / Images views
+// so proof screenshots, CSV/JSON logs, and archive duplicates stay clutter-free.
+const AGGREGATE_EXCLUDED_FOLDERS = new Set(['Licensed_Assets', 'license_proof'])
+
+function collectFilesRecursive(node, skipExcluded = true) {
   if (!node?.children) return []
   const list = []
   for (const child of node.children) {
     if (child.type === 'file') {
       list.push(child)
     } else if (child.type === 'folder') {
-      list.push(...collectFilesRecursive(child))
+      if (skipExcluded && AGGREGATE_EXCLUDED_FOLDERS.has(child.name)) continue
+      list.push(...collectFilesRecursive(child, skipExcluded))
     }
   }
   return list

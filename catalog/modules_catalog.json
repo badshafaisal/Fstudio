@@ -16,7 +16,7 @@
       "requires_gpu": false,
       "min_core_version": "0.3.0",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/script_editor.zip",
-      "sha256": "9788ffb71d8bbacf808931965d1ef36db6f1fdc19551825b86d772bd1242d959",
+      "sha256": "7e9ae51ad7726e7652e1901fd9aedcc2128e3e783c2dbf0ac2bfde2edf944dce",
       "ui_slots": {
         "sidebar": {
           "label": "Script Editor",
@@ -151,6 +151,54 @@
       "models": [],
       "db_tables": [],
       "restart_on_uninstall": "never"
+    },
+    {
+      "schema_version": "fstudio.module.v1",
+      "id": "license_tracker",
+      "name": "License Tracker",
+      "version": "2.0.1",
+      "category": "Media & Audio",
+      "tagline": "Public Domain & copyright sheet, proof screenshots & ZIP export",
+      "description": "Fast Excel-style copyright & public domain tracker for project media: dual Normal vs Licensed uploads, auto + manual metadata from any website, Ctrl+V proof screenshots, live hard-saved CSV/JSON backups that survive DB resets, SHA-256 rename sync, 1-click YouTube Content ID dispute text, and full .xlsx/.zip proof packages.",
+      "icon": "FileText",
+      "accent": "text-accent",
+      "order": 35,
+      "requires_gpu": false,
+      "min_core_version": "0.3.0",
+      "ui_slots": {
+        "sidebar": {
+          "label": "License Tracker",
+          "mode": "deck"
+        },
+        "deck": "LicenseTrackerDeck"
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "hooks": "backend/hooks.py",
+        "api_prefix": "/api/licenses",
+        "job_namespace": "licenses"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "core",
+        "python_packages": [],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.06,
+        "python_deps": 0,
+        "default_model": 0
+      },
+      "models": [],
+      "db_tables": [
+        "media_licenses"
+      ],
+      "restart_on_uninstall": "never",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/license_tracker.zip",
+      "sha256": "9b36073ad158e2688e27d9faf6c8321eec891be0c9fa7637728ffc7a7536cf9c"
     },
     {
       "schema_version": "fstudio.module.v1",
