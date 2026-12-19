@@ -7,6 +7,7 @@ import { initLicensedBox } from './tab-licensed.js';
 import { initLinksTab } from './tab-links.js';
 import { initMediaTab } from './tab-media.js';
 import { initScriptsTab } from './tab-scripts.js';
+import { initSnipBar } from './snip-bar.js';
 
 const statusPill = $('status-pill');
 const statusText = $('status-text');
@@ -82,6 +83,11 @@ const ctx = {
     tabs.clip.loadClip(payload);
     switchTab('clip');
   },
+  attachSnipAsProof: async (file, sourceUrl) => {
+    switchTab('clip');
+    tabs.clip.setMode('media');
+    await tabs.licensed.attachProofFromFile(file, sourceUrl);
+  },
 };
 
 const tabs = {
@@ -91,7 +97,9 @@ const tabs = {
   licensed: initLicensedBox(ctx),
   scripts: initScriptsTab(ctx),
   download: initDownloadTab(ctx),
+  snip: null,
 };
+tabs.snip = initSnipBar(ctx);
 
 async function notifyProjectChange() {
   await tabs.links.onProjectChange();
@@ -147,6 +155,7 @@ async function connectAndRefresh() {
   tabs.media.onHealthChange();
   tabs.licensed.onHealthChange();
   tabs.scripts.onHealthChange();
+  tabs.snip?.onHealthChange();
   await tabs.download.onHealthChange();
 }
 

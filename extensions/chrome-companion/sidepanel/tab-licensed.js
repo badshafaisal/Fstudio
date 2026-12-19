@@ -12,6 +12,13 @@ import {
 } from './dom-parsers.js';
 import { dataUrlToFile, stampAndCompressProof } from './proof-stamp.js';
 import {
+  captureFullPage,
+  captureFullVisibleTab,
+  captureTabRegion,
+  requestCapturePermission,
+} from './region-capture.js';
+import {
+  applyMetaToLicensedInputs,
   buildLicensedCaptureFormData,
   extractDroppedImageUrl,
   extractFileNameFromUrl,
@@ -40,6 +47,8 @@ export function initLicensedBox(ctx) {
   const proofThumb = $('licensed-proof-thumb');
   const proofLabel = $('licensed-proof-label');
   const proofInput = $('input-licensed-proof');
+  const btnCaptureArea = $('btn-licensed-capture-area');
+  const btnCaptureFullPage = $('btn-licensed-capture-fullpage');
   const btnCaptureTab = $('btn-licensed-capture-tab');
   const btnPasteProof = $('btn-licensed-paste-proof');
   const btnBrowseProof = $('btn-licensed-browse-proof');
@@ -75,13 +84,8 @@ export function initLicensedBox(ctx) {
   let formVisible = false;
 
   function setNoteBox(el, msg) {
-    if (!msg) {
-      el.classList.add('hidden');
-      el.textContent = '';
-      return;
-    }
-    el.textContent = msg;
-    el.classList.remove('hidden');
+    el.textContent = msg || '';
+    el.classList.toggle('hidden', !msg);
   }
 
   function updateWaybackAndRiskUi() {
@@ -199,21 +203,7 @@ export function initLicensedBox(ctx) {
     form.classList.add('hidden');
   }
 
-  async function runAutoFill({
-    forceReplace = false,
-    silentMissing = false,
-    requestPermission = false,
-  } = {}) {
-    // Request optional host permission FIRST on user click before any await so Chrome gesture is preserved
-    let grantedOnClick = false;
-    if (requestPermission) {
-      try {
-        grantedOnClick = await chrome.permissions.request({ origins: ['https://*/*', 'http://*/*'] });
-      } catch {
-        grantedOnClick = false;
-      }
-    }
-
+  async function runAutoFill({ forceReplace = false, silentMissing = false } = {}) {
     if (ctx.refreshActiveTab) await ctx.refreshActiveTab();
     const activeTab = ctx.state.currentTab;
     const activeTabUrl = activeTab?.url || '';
@@ -240,18 +230,7 @@ export function initLicensedBox(ctx) {
 
     // 1. Site-specific active-tab DOM parser FIRST (reads live SPA DOM for NARA, Wikimedia, LOC)
     const tabMatches = activeTab && sameUrlLoosely(activeTabUrl, normalized);
-    let domMeta = null;
-    let needsClickPermission = false;
-    if (tabMatches) {
-      const extracted = await extractActiveTabMetadata(activeTab, {
-        requestPermission: false,
-      });
-      if (extracted?._permissionNeeded) {
-        needsClickPermission = !grantedOnClick;
-      } else {
-        domMeta = extracted;
-      }
-    }
+    const domMeta = tabMatches ? await extractActiveTabMetadata(activeTab) : null;
 
     if (!ctx.state.online) {
       if (domMeta) {
@@ -293,12 +272,7 @@ export function initLicensedBox(ctx) {
         else setImage(null, merged.image_download_url, false);
       }
 
-      if (needsClickPermission && !merged.license_type) {
-        setNoteBox(
-          warnBox,
-          'Click "Auto-Fill" once to allow reading License & Creator directly from this webpage.'
-        );
-      } else if (merged.warning) {
+      if (merged.warning) {
         setNoteBox(warnBox, merged.warning);
       }
       updateWaybackAndRiskUi();
@@ -321,25 +295,7 @@ export function initLicensedBox(ctx) {
   }
 
   function applyResolvedMeta(meta, forceReplace) {
-    if (meta.source_page_url) inputPageUrl.value = meta.source_page_url;
-    if (meta.original_source && (forceReplace || !inputSource.value.trim())) {
-      inputSource.value = meta.original_source;
-    }
-    if (forceReplace) {
-      // Never retain stale CC0 from a previous tab when switching to an unknown site
-      inputLicense.value = meta.license_type || '';
-    } else if (meta.license_type && !inputLicense.value.trim()) {
-      inputLicense.value = meta.license_type;
-    }
-    if (meta.author && (forceReplace || !inputAuthor.value.trim())) {
-      inputAuthor.value = meta.author;
-    }
-    if (
-      meta.suggested_filename &&
-      (forceReplace || !inputFileName.value.trim() || /^\d+px-/.test(inputFileName.value))
-    ) {
-      inputFileName.value = meta.suggested_filename;
-    }
+    applyMetaToLicensedInputs(meta, { pageUrl: inputPageUrl, source: inputSource, license: inputLicense, author: inputAuthor, fileName: inputFileName }, forceReplace);
     updateWaybackAndRiskUi();
   }
 
@@ -384,24 +340,38 @@ export function initLicensedBox(ctx) {
     ctx.toast('Use "Copy image" → "Paste Img" for this site', 'err');
   }
 
-  async function captureVisibleTabProof() {
-    const tab = ctx.state.currentTab;
-    if (!tab?.windowId || !isHttpUrl(tab.url || '')) {
-      ctx.toast('Open the license webpage in the main Chrome tab first', 'err');
+  async function captureProofFromTab(mode = 'region') {
+    const granted = await requestCapturePermission();
+    if (!granted) {
+      ctx.toast('Reload extension with "On all sites" access, or use Paste (Ctrl+V)', 'err');
       return;
     }
     try {
-      // Request directly as first statement on click so user gesture is never lost
-      const granted = await chrome.permissions.request({ origins: ['https://*/*', 'http://*/*'] });
-      if (!granted) {
-        ctx.toast('Permission declined — use "Paste" (Ctrl+V) instead', 'err');
-        return;
+      if (ctx.refreshActiveTab) await ctx.refreshActiveTab();
+      const tab = ctx.state.currentTab;
+      const onProgress = (cur, total) => {
+        proofLabel.textContent = `Stitching ${cur}/${total}…`;
+      };
+      if (mode === 'region') {
+        const res = await captureTabRegion(tab, { prefix: 'proof', onProgress });
+        if (res.cancelled) return;
+        if (res.tooSmall) {
+          ctx.toast('Selection too small — drag a box around the license info', 'err');
+          return;
+        }
+        await setProofStamped(res.file);
+        ctx.toast(`Captured ${res.width}×${res.height} & stamped WebP proof!`);
+      } else if (mode === 'fullpage') {
+        const res = await captureFullPage(tab, { prefix: 'proof_full', onProgress });
+        await setProofStamped(res.file);
+        ctx.toast(`Captured full page (${res.width}×${res.height}) & stamped WebP proof!`);
+      } else {
+        const res = await captureFullVisibleTab(tab, { prefix: 'proof' });
+        await setProofStamped(res.file);
+        ctx.toast('Captured visible screen & stamped WebP proof!');
       }
-      const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
-      await setProofStamped(dataUrl);
-      ctx.toast('Captured & stamped proof (WebP + URL/UTC footer)!');
     } catch (err) {
-      ctx.toast(`Tab capture unavailable (${err.message}). Use Ctrl+V Paste instead.`, 'err');
+      ctx.toast(`Capture unavailable (${err.message}). Use Ctrl+V Paste instead.`, 'err');
     }
   }
 
@@ -470,17 +440,11 @@ export function initLicensedBox(ctx) {
 
   btnClose.addEventListener('click', resetForm);
   btnUseTabUrl.addEventListener('click', async () => {
-    // Request permission immediately on click BEFORE refreshing tab so gesture is preserved
-    try {
-      await chrome.permissions.request({ origins: ['https://*/*', 'http://*/*'] });
-    } catch {
-      // Ignore if declined; backend fallback still runs
-    }
     if (ctx.refreshActiveTab) await ctx.refreshActiveTab();
     const u = ctx.state.currentTab?.url || '';
     if (isHttpUrl(u)) {
       inputPageUrl.value = u;
-      runAutoFill({ forceReplace: true, silentMissing: false, requestPermission: false });
+      runAutoFill({ forceReplace: true, silentMissing: false });
     } else {
       ctx.toast('Active tab has no http(s) URL', 'err');
     }
@@ -488,7 +452,9 @@ export function initLicensedBox(ctx) {
   btnAutoFill.addEventListener('click', () =>
     runAutoFill({ forceReplace: true, silentMissing: false, requestPermission: true })
   );
-  btnCaptureTab.addEventListener('click', captureVisibleTabProof);
+  btnCaptureArea.addEventListener('click', () => captureProofFromTab('region'));
+  btnCaptureFullPage.addEventListener('click', () => captureProofFromTab('fullpage'));
+  btnCaptureTab.addEventListener('click', () => captureProofFromTab('visible'));
   btnPasteProof.addEventListener('click', async () => {
     const f = await readClipboardImageFile(ctx.toast);
     if (f) {
@@ -569,6 +535,15 @@ export function initLicensedBox(ctx) {
     isOpen: () => formVisible,
     hasImage: () => Boolean(imageFile || imageDownloadUrl),
     handleDrop: handleDroppedIntoLicensed,
+    attachProofFromFile: async (file, sourceUrl = '') => {
+      openFreshFormWithActiveTab(false);
+      if (isHttpUrl(sourceUrl) && !inputPageUrl.value.trim()) {
+        inputPageUrl.value = sourceUrl;
+        updateWaybackAndRiskUi();
+      }
+      await setProofStamped(file);
+      ctx.toast('Attached cropped screenshot as stamped WebP Proof!');
+    },
     acceptPastedImage: (file) => {
       if (!formVisible) return false;
       if (!imageFile && !imageDownloadUrl) {

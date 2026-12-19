@@ -266,23 +266,9 @@ function extractPageLicenseDom() {
   return out;
 }
 
-export async function extractActiveTabMetadata(tab, { requestPermission = false } = {}) {
+export async function extractActiveTabMetadata(tab) {
   if (!tab?.id || !isScriptableTabUrl(tab.url || '')) return null;
   if (!chrome.scripting?.executeScript) return null;
-
-  let allowed = false;
-  try {
-    if (requestPermission) {
-      // Called directly on user click before any await to preserve Chrome's user gesture
-      allowed = await chrome.permissions.request({ origins: ['https://*/*', 'http://*/*'] });
-    } else {
-      const origin = `${new URL(tab.url).origin}/*`;
-      allowed = await chrome.permissions.contains({ origins: [origin] });
-    }
-  } catch {
-    allowed = false;
-  }
-  if (!allowed) return { _permissionNeeded: !requestPermission };
 
   try {
     const results = await chrome.scripting.executeScript({

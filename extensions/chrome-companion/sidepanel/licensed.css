@@ -130,3 +130,40 @@
 .wayback-link:hover {
   text-decoration: underline;
 }
+
+.snip-card {
+  margin: 0 10px 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-border);
+  background: var(--bg-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.snip-thumb-wrap {
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 112px;
+  overflow: hidden;
+}
+
+.snip-thumb {
+  max-width: 100%;
+  max-height: 104px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.snip-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}

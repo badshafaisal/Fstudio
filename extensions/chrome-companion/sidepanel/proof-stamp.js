@@ -7,6 +7,7 @@
  */
 
 const MAX_PROOF_WIDTH = 1500;
+const MAX_PROOF_HEIGHT = 15000;
 const FOOTER_HEIGHT = 34;
 const WEBP_QUALITY = 0.82;
 
@@ -77,16 +78,19 @@ export async function stampAndCompressProof(fileOrDataUrl, sourcePageUrl = '') {
       return { file: srcFile, stamped: false, sizeBytes: srcFile.size };
     }
 
-    let targetW = origW;
-    let targetH = origH;
-    if (origW > MAX_PROOF_WIDTH) {
-      targetW = MAX_PROOF_WIDTH;
-      targetH = Math.max(1, Math.round((origH * MAX_PROOF_WIDTH) / origW));
-    }
+    const scale = Math.min(
+      1,
+      origW > MAX_PROOF_WIDTH ? MAX_PROOF_WIDTH / origW : 1,
+      origH > MAX_PROOF_HEIGHT ? MAX_PROOF_HEIGHT / origH : 1
+    );
+    const targetW = Math.max(1, Math.round(origW * scale));
+    const targetH = Math.max(1, Math.round(origH * scale));
 
+    const isNarrow = targetW < 520;
+    const footerH = isNarrow ? 44 : FOOTER_HEIGHT;
     const canvas = document.createElement('canvas');
     canvas.width = targetW;
-    canvas.height = targetH + FOOTER_HEIGHT;
+    canvas.height = targetH + footerH;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return { file: srcFile, stamped: false, sizeBytes: srcFile.size };
@@ -97,26 +101,34 @@ export async function stampAndCompressProof(fileOrDataUrl, sourcePageUrl = '') {
 
     // Legal proof footer bar (extends below image, never overlaps screenshot)
     ctx.fillStyle = '#0c1016';
-    ctx.fillRect(0, targetH, targetW, FOOTER_HEIGHT);
+    ctx.fillRect(0, targetH, targetW, footerH);
     ctx.fillStyle = '#22d3c5';
     ctx.fillRect(0, targetH, targetW, 1);
 
-    const fontSize = targetW >= 900 ? 12 : 11;
+    const fontSize = targetW >= 900 ? 12 : 10.5;
     ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
     ctx.textBaseline = 'middle';
-    const textY = targetH + Math.round(FOOTER_HEIGHT / 2) + 1;
-
-    const rightText = `Captured: ${formatUtcStamp()}`;
-    const rightWidth = ctx.measureText(rightText).width;
-    ctx.fillStyle = '#9ca3af';
-    ctx.fillText(rightText, Math.max(10, targetW - rightWidth - 12), textY);
 
     const cleanUrl = String(sourcePageUrl || '').trim() || 'Manual proof capture';
-    const leftAvail = targetW - rightWidth - 36;
-    if (leftAvail > 60) {
-      const leftText = fitText(ctx, `URL: ${cleanUrl}`, leftAvail);
+    const rightText = `Captured: ${formatUtcStamp()}`;
+
+    if (isNarrow) {
       ctx.fillStyle = '#f2f2f6';
-      ctx.fillText(leftText, 12, textY);
+      ctx.fillText(fitText(ctx, `URL: ${cleanUrl}`, targetW - 20), 10, targetH + 15);
+      ctx.fillStyle = '#9ca3af';
+      ctx.fillText(fitText(ctx, rightText, targetW - 20), 10, targetH + 32);
+    } else {
+      const textY = targetH + Math.round(footerH / 2) + 1;
+      const rightWidth = ctx.measureText(rightText).width;
+      ctx.fillStyle = '#9ca3af';
+      ctx.fillText(rightText, Math.max(10, targetW - rightWidth - 12), textY);
+
+      const leftAvail = targetW - rightWidth - 36;
+      if (leftAvail > 60) {
+        const leftText = fitText(ctx, `URL: ${cleanUrl}`, leftAvail);
+        ctx.fillStyle = '#f2f2f6';
+        ctx.fillText(leftText, 12, textY);
+      }
     }
 
     let blob = await canvasToBlob(canvas, 'image/webp', WEBP_QUALITY);

@@ -156,7 +156,7 @@
       "schema_version": "fstudio.module.v1",
       "id": "license_tracker",
       "name": "License Tracker",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "category": "Media & Audio",
       "tagline": "Public Domain & copyright sheet, proof screenshots & ZIP export",
       "description": "Fast Excel-style copyright & public domain tracker for project media: dual Normal vs Licensed uploads, auto + manual metadata from any website, Ctrl+V proof screenshots, live hard-saved CSV/JSON backups that survive DB resets, SHA-256 rename sync, 1-click YouTube Content ID dispute text, and full .xlsx/.zip proof packages.",
@@ -198,7 +198,7 @@
       ],
       "restart_on_uninstall": "never",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/license_tracker.zip",
-      "sha256": "9b36073ad158e2688e27d9faf6c8321eec891be0c9fa7637728ffc7a7536cf9c"
+      "sha256": "3d952b8fe70cde7f03308f1ec0b8fc5fbfb2b55c900a79034b8f4fb8c5e6e4ef"
     },
     {
       "schema_version": "fstudio.module.v1",

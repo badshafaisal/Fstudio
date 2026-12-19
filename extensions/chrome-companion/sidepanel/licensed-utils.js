@@ -94,6 +94,30 @@ export function buildLicensedCaptureFormData(fields) {
   return fd;
 }
 
+export function applyMetaToLicensedInputs(meta, inputs, forceReplace) {
+  if (meta.source_page_url) inputs.pageUrl.value = meta.source_page_url;
+  if (meta.original_source && (forceReplace || !inputs.source.value.trim())) {
+    inputs.source.value = meta.original_source;
+  }
+  if (forceReplace) {
+    // Never retain stale license from a previous tab when switching to an unknown site
+    inputs.license.value = meta.license_type || '';
+  } else if (meta.license_type && !inputs.license.value.trim()) {
+    inputs.license.value = meta.license_type;
+  }
+  if (meta.author && (forceReplace || !inputs.author.value.trim())) {
+    inputs.author.value = meta.author;
+  }
+  const curName = inputs.fileName.value.trim();
+  const isGenericName =
+    !curName ||
+    /^\d+px-/.test(curName) ||
+    /^(pasted_|image_|licensed_image|snip_|capture_)/i.test(curName);
+  if (meta.suggested_filename && isGenericName) {
+    inputs.fileName.value = meta.suggested_filename;
+  }
+}
+
 export function normalizeUrl(raw, baseUrl = '') {
   const s = String(raw || '').trim();
   if (!s) return '';
