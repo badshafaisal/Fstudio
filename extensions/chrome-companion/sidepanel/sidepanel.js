@@ -1,6 +1,6 @@
-import { checkHealth, getProjectsTree } from '../shared/api.js';
+import { checkHealth, getActiveProject, getProjectsTree } from '../shared/api.js';
 import { consumePendingClip, getConfig, saveConfig } from '../shared/storage.js';
-import { $, IS_FLOATING_WINDOW, createToaster, openOrFocusUrl, populateSelect } from './dom.js';
+import { $, IS_FLOATING_WINDOW, createToaster, openOrFocusUrl } from './dom.js';
 import { initClipTab } from './tab-clip.js';
 import { initDownloadTab } from './tab-download.js';
 import { initLicensedBox } from './tab-licensed.js';
@@ -20,7 +20,9 @@ const inputApiUrl = $('input-api-url');
 const inputAppUrl = $('input-app-url');
 const btnSettingsSave = $('btn-settings-save');
 const btnSettingsCancel = $('btn-settings-cancel');
-const selectProject = $('select-project');
+const activeProjectPill = $('active-project-pill');
+const activeProjectName = $('active-project-name');
+const activeProjectBadge = $('active-project-badge');
 const btnRefresh = $('btn-refresh');
 const offlineBanner = $('offline-banner');
 const offlineMsg = $('offline-msg');
@@ -109,33 +111,75 @@ async function notifyProjectChange() {
   tabs.download.onProjectChange();
 }
 
-async function loadProjects() {
+function renderActiveProjectPill() {
+  activeProjectPill.classList.remove('project-sync-live', 'project-sync-empty');
+  if (!state.online) {
+    activeProjectPill.classList.add('project-sync-empty');
+    activeProjectName.textContent = 'Fstudio Offline';
+    activeProjectBadge.textContent = 'Offline';
+    return;
+  }
+  const node = state.projects.find((p) => p.path === state.activeProject);
+  if (node) {
+    activeProjectPill.classList.add('project-sync-live');
+    activeProjectName.textContent = node.name;
+    activeProjectBadge.textContent = 'Synced';
+    activeProjectPill.title = `Locked to open Fstudio project "${node.name}". Switch projects inside Fstudio to change.`;
+  } else {
+    activeProjectPill.classList.add('project-sync-empty');
+    activeProjectName.textContent = 'Open a project in Fstudio';
+    activeProjectBadge.textContent = 'No Project';
+    activeProjectPill.title = 'No project is open in Fstudio. Click to open Fstudio and select a project.';
+  }
+}
+
+async function loadProjects(preferredActivePath = null) {
   if (!state.online) {
     state.projects = [];
-    populateSelect(selectProject, [{ value: '', label: 'Offline' }]);
-    await notifyProjectChange();
-    return;
-  }
-  const tree = await getProjectsTree(state.config.apiUrl);
-  state.projects = (tree?.items || []).filter((item) => item.type === 'folder');
-  if (state.projects.length === 0) {
     state.activeProject = '';
-    populateSelect(selectProject, [{ value: '', label: 'No projects yet' }]);
+    renderActiveProjectPill();
     await notifyProjectChange();
     return;
   }
-  const desired = state.activeProject || state.config.activeProject;
-  const chosen = state.projects.find((p) => p.path === desired)?.path || state.projects[0].path;
-  state.activeProject = chosen;
-  if (chosen !== state.config.activeProject) {
-    state.config = await saveConfig({ activeProject: chosen });
+  const [tree, activeResp] = await Promise.all([
+    getProjectsTree(state.config.apiUrl),
+    preferredActivePath !== null
+      ? Promise.resolve({ project_path: preferredActivePath })
+      : getActiveProject(state.config.apiUrl).catch(() => ({ project_path: '' })),
+  ]);
+  state.projects = (tree?.items || []).filter((item) => item.type === 'folder');
+  const serverPath = String(activeResp?.project_path || '').trim();
+  const matched = state.projects.find((p) => p.path === serverPath)?.path || '';
+  state.activeProject = matched;
+  if (matched !== state.config.activeProject) {
+    state.config = await saveConfig({ activeProject: matched });
   }
-  populateSelect(
-    selectProject,
-    state.projects.map((p) => ({ value: p.path, label: p.name })),
-    chosen
-  );
+  renderActiveProjectPill();
   await notifyProjectChange();
+}
+
+async function pollActiveProjectSync() {
+  if (!state.online || document.visibilityState !== 'visible') return;
+  try {
+    const resp = await getActiveProject(state.config.apiUrl);
+    const nextPath = String(resp?.project_path || '').trim();
+    if (nextPath === state.activeProject) return;
+    const existsLocally = !nextPath || state.projects.some((p) => p.path === nextPath);
+    if (!existsLocally) {
+      await loadProjects(nextPath);
+    } else {
+      state.activeProject = nextPath;
+      state.config = await saveConfig({ activeProject: nextPath });
+      renderActiveProjectPill();
+      await notifyProjectChange();
+    }
+    if (nextPath) {
+      const node = state.projects.find((p) => p.path === nextPath);
+      toast(`Synced → ${node?.name || nextPath}`);
+    }
+  } catch {
+    // Ignore transient sync poll errors
+  }
 }
 
 async function connectAndRefresh() {
@@ -145,11 +189,11 @@ async function connectAndRefresh() {
     state.features = new Set(Array.isArray(health?.loaded_features) ? health.loaded_features : []);
     const ver = health?.core_version ? `v${health.core_version}` : 'Online';
     setStatus(true, ver);
-    await loadProjects();
+    await loadProjects(typeof health?.active_project === 'string' ? health.active_project : null);
   } catch (err) {
     state.features = new Set();
     setStatus(false, 'Offline', err.message);
-    await loadProjects();
+    await loadProjects('');
   }
   tabs.clip.onHealthChange();
   tabs.media.onHealthChange();
@@ -195,10 +239,12 @@ for (const btn of tabBtns) {
   btn.addEventListener('click', () => switchTab(btn.dataset.tab));
 }
 
-selectProject.addEventListener('change', async () => {
-  state.activeProject = selectProject.value;
-  state.config = await saveConfig({ activeProject: state.activeProject });
-  await notifyProjectChange();
+activeProjectPill.addEventListener('click', () => {
+  if (!state.activeProject) {
+    btnOpenApp.click();
+  } else {
+    pollActiveProjectSync();
+  }
 });
 
 btnRefresh.addEventListener('click', () => connectAndRefresh());
@@ -362,12 +408,18 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   if (changes.projectBookmarks) {
     await tabs.links.onBookmarksChanged();
   }
-  if (changes.activeProject?.newValue && changes.activeProject.newValue !== state.activeProject) {
+  if (changes.activeProject?.newValue !== undefined && changes.activeProject.newValue !== state.activeProject) {
     state.activeProject = changes.activeProject.newValue;
-    selectProject.value = state.activeProject;
+    renderActiveProjectPill();
     await notifyProjectChange();
   }
 });
+
+window.setInterval(() => pollActiveProjectSync(), 2500);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') pollActiveProjectSync();
+});
+window.addEventListener('focus', () => pollActiveProjectSync());
 
 async function bootstrap() {
   state.config = await getConfig();

@@ -1,6 +1,7 @@
 import {
   AudioLines,
   Blocks,
+  BookOpen,
   Bot,
   Camera,
   Captions,
@@ -36,6 +37,7 @@ import {
 const ICON_MAP = {
   AudioLines,
   Blocks,
+  BookOpen,
   Bot,
   Camera,
   Captions,

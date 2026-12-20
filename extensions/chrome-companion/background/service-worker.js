@@ -8,7 +8,9 @@ import {
 import {
   createFileUnique,
   findPreferredFolder,
+  getActiveProject,
   getProjectsTree,
+  saveResearchItem,
   startDownload,
 } from '../shared/api.js';
 
@@ -47,6 +49,12 @@ function registerContextMenus() {
       parentId,
       type: 'separator',
       contexts: ['page', 'link', 'image', 'video', 'audio'],
+    });
+    chrome.contextMenus.create({
+      id: 'save-research',
+      parentId,
+      title: 'Save to Research Hub (Auto-Categorize)',
+      contexts: ['page', 'link', 'video'],
     });
     chrome.contextMenus.create({
       id: 'pin-page-link',
@@ -118,16 +126,21 @@ function timestampSlug() {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 }
 
-async function resolveActiveProjectNode(apiUrl, activeProject) {
-  const tree = await getProjectsTree(apiUrl);
+async function resolveActiveProjectNode(apiUrl) {
+  const [tree, activeResp] = await Promise.all([
+    getProjectsTree(apiUrl),
+    getActiveProject(apiUrl).catch(() => ({ project_path: '' })),
+  ]);
   const projects = (tree.items || []).filter((item) => item.type === 'folder');
   if (projects.length === 0) {
     throw new Error('No Fstudio projects found. Create a project in Fstudio first.');
   }
-  const found = projects.find((p) => p.path === activeProject) || projects[0];
-  if (found.path !== activeProject) {
-    await saveConfig({ activeProject: found.path });
+  const serverPath = String(activeResp?.project_path || '').trim();
+  const found = projects.find((p) => p.path === serverPath);
+  if (!found) {
+    throw new Error('No project is open in Fstudio. Open a project in Fstudio first before saving.');
   }
+  await saveConfig({ activeProject: found.path });
   return found;
 }
 
@@ -192,9 +205,70 @@ chrome.action.onClicked.addListener((tab) => {
   openCompanionPanel(tab).catch(() => {});
 });
 
-chrome.commands.onCommand.addListener((command, tab) => {
-  if (command !== 'open-side-panel') return;
-  openCompanionPanel(tab).catch(() => {});
+async function readLiveVideoSeconds(tab) {
+  if (!tab?.id || !isHttpUrl(tab.url || '')) return 0;
+  try {
+    const u = new URL(tab.url);
+    if (!u.hostname.includes('youtube.com') && !u.hostname.includes('youtu.be')) return 0;
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => {
+        const v = document.querySelector('video');
+        return v && Number.isFinite(v.currentTime) ? Math.floor(v.currentTime) : 0;
+      },
+    });
+    return Number(results?.[0]?.result || 0);
+  } catch {
+    return 0;
+  }
+}
+
+async function quickSaveUrlToResearch(url, title, tab = null) {
+  if (!isHttpUrl(url)) throw new Error('Only http/https webpages can be saved to Research Hub.');
+  const config = await getConfig();
+  const startSec = tab && tab.url === url ? await readLiveVideoSeconds(tab) : 0;
+  try {
+    const project = await resolveActiveProjectNode(config.apiUrl, config.activeProject);
+    const res = await saveResearchItem(config.apiUrl, {
+      project_path: project.path,
+      url,
+      title: title || '',
+      start_sec: startSec > 0 ? startSec : null,
+      fetch_metadata: true,
+    });
+    const cat = String(res?.item?.source_category || 'web').toUpperCase();
+    await flashBadge('RES', '#14b8a6');
+    notify(
+      res?.duplicate ? 'Updated in Research Hub' : `Saved to Research Hub (${cat})`,
+      `${project.name}: ${res?.item?.title || title || url}`
+    );
+  } catch {
+    // Graceful offline fallback: still keep the link in local project bookmarks!
+    const fallbackProject = config.activeProject || 'default';
+    await addProjectBookmark(fallbackProject, { title: title || url, url });
+    await flashBadge('PIN', '#f5b947');
+    notify('Saved Locally (Fstudio offline)', title || url);
+  }
+}
+
+chrome.commands.onCommand.addListener(async (command, tab) => {
+  if (command === 'open-side-panel') {
+    openCompanionPanel(tab).catch(() => {});
+    return;
+  }
+  if (command === 'save-to-research') {
+    try {
+      let targetTab = tab;
+      if (!targetTab?.url) {
+        const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+        targetTab = active;
+      }
+      await quickSaveUrlToResearch(targetTab?.url || '', targetTab?.title || '', targetTab);
+    } catch (err) {
+      await flashBadge('ERR', '#f67373');
+      notify('Research Save Failed', err?.message || 'Could not save current tab.');
+    }
+  }
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -228,6 +302,13 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       const saved = await createFileUnique(config.apiUrl, folder, `clip_${timestampSlug()}`, '.md', text);
       await flashBadge('OK', '#14b8a6');
       notify('Saved to Fstudio', saved.path || `Saved in ${folder}`);
+      return;
+    }
+
+    if (id === 'save-research') {
+      const targetUrl = info.linkUrl || info.srcUrl || tab?.url || info.pageUrl || '';
+      const targetTitle = info.linkUrl ? '' : tab?.title || '';
+      await quickSaveUrlToResearch(targetUrl, targetTitle, tab);
       return;
     }
 

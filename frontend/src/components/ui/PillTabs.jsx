@@ -1,5 +1,6 @@
 export default function PillTabs({
   options,
+  items,
   value,
   onChange,
   tone = 'accent',
@@ -8,6 +9,7 @@ export default function PillTabs({
   segmented = false,
   fullWidth = false,
 }) {
+  const list = Array.isArray(options) ? options : Array.isArray(items) ? items : []
   const pad = size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-2.5 py-1 text-[11px]'
   const activeTone =
     tone === 'info' ? 'studio-badge-info font-medium' : 'studio-badge-accent font-medium'
@@ -24,7 +26,7 @@ export default function PillTabs({
 
   return (
     <div className={`${layoutCls} ${frameCls} ${containerClassName}`}>
-      {options.map((opt) => {
+      {list.map((opt) => {
         const Icon = opt.icon || null
         const active = value === opt.id
         return (

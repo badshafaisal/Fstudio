@@ -1,4 +1,4 @@
-import { Pencil, Trash2 } from 'lucide-react'
+import { FolderInput, Pencil, Trash2 } from 'lucide-react'
 import { formatBytes } from '../../api/client.js'
 
 const STAGE_HEIGHT_PX = 126
@@ -22,6 +22,7 @@ export function justifiedCardStyle(ratio = WIDE_RATIO) {
     minWidth: `${Math.min(basis, 92)}px`,
     maxWidth: `${maxWidth}px`,
     height: 'var(--card-total-h)',
+    contain: 'layout style paint',
   }
 }
 
@@ -94,6 +95,7 @@ export default function MediaCard({
   footerMeta = null,
   hideSize = false,
   onClick,
+  onMove,
   onRename,
   onDelete,
   onDragStart,
@@ -103,7 +105,7 @@ export default function MediaCard({
   children,
 }) {
   const { stem, ext } = splitFilename(item.name)
-  const hasActions = Boolean(topRightActions || onRename || onDelete)
+  const hasActions = Boolean(topRightActions || onMove || onRename || onDelete)
   const metaText = footerMeta !== null ? footerMeta : !hideSize ? formatBytes(item.size) : ''
 
   return (
@@ -141,6 +143,16 @@ export default function MediaCard({
           >
             {topRightActions || (
               <>
+                {onMove && (
+                  <button
+                    type="button"
+                    onClick={onMove}
+                    title="Move to another project or folder"
+                    className="studio-overlay-pill rounded-[var(--radius-xs)] p-1 text-ink-2 hover:text-accent cursor-pointer transition-colors"
+                  >
+                    <FolderInput className="w-2.5 h-2.5" />
+                  </button>
+                )}
                 {onRename && (
                   <button
                     type="button"

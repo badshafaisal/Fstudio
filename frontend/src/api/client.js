@@ -32,6 +32,12 @@ export function videoStreamUrl(item) {
   return rawFileUrl(item)
 }
 
+export function mediaThumbUrl(item) {
+  if (!item?.path) return ''
+  const endpoint = item.source === 'inbox' ? '/api/inbox/thumb' : '/api/files/thumb'
+  return `${API_URL}${endpoint}?path=${encodeURIComponent(item.path)}`
+}
+
 export function formatBytes(bytes) {
   if (!bytes) return '0 B'
   const units = ['B', 'KB', 'MB', 'GB']

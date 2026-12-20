@@ -6,7 +6,7 @@
       "schema_version": "fstudio.module.v1",
       "id": "script_editor",
       "name": "Script Editor",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "Writing",
       "tagline": "Edit scripts, prompts, .md & .srt files live",
       "description": "In-workspace text and script editor with Ctrl+S saving, unsaved indicator, word/line count, and editable text inside the preview modal.",
@@ -16,7 +16,7 @@
       "requires_gpu": false,
       "min_core_version": "0.3.0",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/script_editor.zip",
-      "sha256": "7e9ae51ad7726e7652e1901fd9aedcc2128e3e783c2dbf0ac2bfde2edf944dce",
+      "sha256": "ef22d9550a8743a6e9d0c727ee2580af623f2a8d3e760bf2a98f658a38a32bf3",
       "ui_slots": {
         "sidebar": {
           "label": "Script Editor",
@@ -40,13 +40,61 @@
         "npm_packages": []
       },
       "size_estimates_mb": {
-        "code": 0.01,
+        "code": 0.02,
         "python_deps": 0,
         "default_model": 0
       },
       "models": [],
       "db_tables": [],
       "restart_on_uninstall": "never"
+    },
+    {
+      "schema_version": "fstudio.module.v1",
+      "id": "research_hub",
+      "name": "Research Hub",
+      "version": "1.0.0",
+      "category": "Writing & AI",
+      "tagline": "Auto-categorized YouTube, Wikipedia & web research with in-app player",
+      "description": "Project-scoped research workspace for video creators: 1-click link capture from Chrome Companion, automatic categorization (YouTube Videos & Shorts, Wikipedia, Archives, Social, AI Chats, Websites), adaptive 9:16 & 16:9 in-app iframe player, timestamped clip notes, workflow stages, 1-click Sources/AI Brief export, and project-local JSON/Markdown backup.",
+      "icon": "BookOpen",
+      "accent": "text-accent",
+      "order": 15,
+      "requires_gpu": false,
+      "min_core_version": "0.3.0",
+      "ui_slots": {
+        "sidebar": {
+          "label": "Research Hub",
+          "mode": "deck"
+        },
+        "deck": "ResearchHubDeck"
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "hooks": "backend/hooks.py",
+        "api_prefix": "/api/research",
+        "job_namespace": "research"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "core",
+        "python_packages": [],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.03,
+        "python_deps": 0,
+        "default_model": 0
+      },
+      "models": [],
+      "db_tables": [
+        "research_items"
+      ],
+      "restart_on_uninstall": "never",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/research_hub.zip",
+      "sha256": "5e7f5649e00f187dab2dda9f3a31c7a761585723d1881b343a8ca7a4392e02c8"
     },
     {
       "schema_version": "fstudio.module.v1",
@@ -204,7 +252,7 @@
       "schema_version": "fstudio.module.v1",
       "id": "downloader",
       "name": "URL Downloader",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "category": "Media & Audio",
       "tagline": "YouTube/URL -> DaVinci .mov, audio or image",
       "description": "Background yt-dlp queue with HTTP/SOCKS5 proxy support, smart folder routing, MP4 preview proxies, and DaVinci Resolve DNxHR/H.264+PCM .mov export.",
@@ -214,7 +262,7 @@
       "requires_gpu": false,
       "min_core_version": "0.3.0",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/downloader.zip",
-      "sha256": "0fb0727200ecf8f8ee4f53da5fb2ff2fbf34c5f4b0b123fe654bec8540dac6ad",
+      "sha256": "7bfd511583b46c4ea8d0d1a6b21c3f905ea1e0c61786e81fbcff9c422420ca0e",
       "ui_slots": {
         "sidebar": {
           "label": "URL Downloader",

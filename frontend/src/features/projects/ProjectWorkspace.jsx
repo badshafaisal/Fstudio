@@ -5,6 +5,7 @@ import ModuleSlot from '../../core/ModuleSlot.jsx'
 import { IconButton, ResizeHandle } from '../../components/ui'
 import ToolDropDeck from '../tools/ToolDropDeck.jsx'
 import FloatingPreviewModal from '../editor/FloatingPreviewModal.jsx'
+import ProjectDashboard from '../analytics/ProjectDashboard.jsx'
 import MediaGallery from './MediaGallery.jsx'
 
 const MEDIA_WIDTH_KEY = 'fstudio:media-drawer-width:v1'
@@ -83,8 +84,11 @@ export default function ProjectWorkspace({
   onNotify,
 }) {
   const { getModule, rightDrawerModule } = useModuleRegistry()
-  const activeMod = activeTool && activeTool !== 'media_bin' ? getModule(activeTool) : null
+  const isProjectDashboard = activeTool === 'project_dashboard'
+  const activeMod =
+    activeTool && activeTool !== 'media_bin' && !isProjectDashboard ? getModule(activeTool) : null
   const hasActiveTool = Boolean(activeMod?.ui_slots?.deck)
+  const canCompress = Boolean(getModule('video_to_audio'))
   const showMediaDrawer = Boolean(hasActiveTool && mediaDrawerOpen)
   const showRightDrawer = Boolean(rightDrawerOpen && rightDrawerModule?.ui_slots?.right_drawer)
 
@@ -142,10 +146,32 @@ export default function ProjectWorkspace({
               onNotify={onNotify}
             />
           </div>
+        ) : isProjectDashboard ? (
+          <ProjectDashboard
+            currentProject={currentProject}
+            canCompress={canCompress}
+            onOpenFolder={(folderPath) => {
+              setActiveFolder(folderPath || currentProject.path)
+              onSelectTool('media_bin')
+            }}
+            onCompressFile={(file) => {
+              onDropFile?.({
+                name: file.name,
+                path: file.path,
+                kind: file.kind,
+                size: file.size_bytes,
+                type: 'file',
+              })
+              onSelectTool('video_to_audio')
+            }}
+            onRefreshProjects={onRefreshProjects}
+            onNotify={onNotify}
+          />
         ) : (
           <div className="flex-1 min-h-0 studio-scroll px-4 lg:px-5 py-4 lg:py-5">
             <MediaGallery
               currentProject={currentProject}
+              projects={projects}
               activeFolder={activeFolder}
               setActiveFolder={setActiveFolder}
               selectedFile={selectedFile}
@@ -213,6 +239,7 @@ export default function ProjectWorkspace({
               <MediaGallery
                 compact
                 currentProject={currentProject}
+                projects={projects}
                 activeFolder={activeFolder}
                 setActiveFolder={setActiveFolder}
                 selectedFile={selectedFile}

@@ -17,6 +17,7 @@ CORE_FEATURES: list[str] = [
     "projects",
     "files",
     "manager",
+    "analytics",
 ]
 
 # Legacy bundled optional slices (all 7 official tools now live in ./modules/)

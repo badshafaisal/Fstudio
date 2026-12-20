@@ -1,52 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, RotateCw } from 'lucide-react'
 import { API_URL } from './api/client.js'
 import { useTheme } from './hooks/useTheme.js'
 import { useStoredToggle } from './hooks/useStoredToggle.js'
+import { useGlobalJobs } from './hooks/useGlobalJobs.js'
 import { triggerFullAppRestart } from './core/appRestart.js'
 import RestartOverlay from './core/RestartOverlay.jsx'
+import {
+  RestartConfirmModal,
+  UpdateStatusModal,
+  findFileInNodes,
+  getProjectFromUrl,
+  runCoreUpdateRequest,
+  setProjectInUrl,
+} from './core/AppDialogs.jsx'
 import { useModuleRegistry } from './core/moduleRuntime.jsx'
 import ModuleSlot from './core/ModuleSlot.jsx'
-import { AppShell, StatusBar, TopHeader } from './components/layout'
-import { Button, ConfirmDialog, Modal, Toast } from './components/ui'
+import { AppShell, GlobalJobsBar, StatusBar, TopHeader } from './components/layout'
+import { Toast } from './components/ui'
 import ToolsSidebar from './features/tools/ToolsSidebar.jsx'
+import StudioDashboard from './features/analytics/StudioDashboard.jsx'
+import { useScreenTimeTracker } from './features/analytics/useScreenTimeTracker.js'
 import ProjectHub from './features/projects/ProjectHub.jsx'
 import ProjectWorkspace from './features/projects/ProjectWorkspace.jsx'
 import SettingsModal from './features/settings/SettingsModal.jsx'
 import StudioManagerModal from './features/manager/StudioManagerModal.jsx'
-
-function getProjectFromUrl() {
-  try {
-    return new URLSearchParams(window.location.search).get('project') || ''
-  } catch {
-    return ''
-  }
-}
-
-function setProjectInUrl(projectPath, replace = false) {
-  try {
-    const url = new URL(window.location.href)
-    if (projectPath) url.searchParams.set('project', projectPath)
-    else url.searchParams.delete('project')
-    const nextUrl = `${url.pathname}${url.search}${url.hash}`
-    if (replace) window.history.replaceState({ project: projectPath }, '', nextUrl)
-    else window.history.pushState({ project: projectPath }, '', nextUrl)
-  } catch {
-    // Ignore history errors
-  }
-}
-
-function findFileInNodes(nodes = [], targetPath) {
-  if (!targetPath) return null
-  for (const node of nodes) {
-    if (node.type === 'file' && node.path === targetPath) return node
-    if (node.type === 'folder' && node.children?.length) {
-      const found = findFileInNodes(node.children, targetPath)
-      if (found) return found
-    }
-  }
-  return null
-}
 
 export default function App() {
   const { theme, setTheme } = useTheme()
@@ -86,6 +63,7 @@ export default function App() {
   })
   const [selectedFile, setSelectedFile] = useState(null)
   const [activeTool, setActiveTool] = useState('media_bin')
+  const [hubView, setHubView] = useState('projects')
   const [droppedFile, setDroppedFile] = useState(null)
 
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -94,6 +72,7 @@ export default function App() {
   const [restartState, setRestartState] = useState(null) // null | { phase, message }
   const [openModalModuleId, setOpenModalModuleId] = useState(null)
   const [activeJobsByModule, setActiveJobsByModule] = useState({})
+  const [jobsDrawerOpen, setJobsDrawerOpen] = useState(false)
   const [settingsVersion, setSettingsVersion] = useState(0)
 
   const [rightDrawerOpen, setRightDrawerOpen] = useStoredToggle('fstudio:right-drawer-open:v1', false)
@@ -103,7 +82,7 @@ export default function App() {
   // If the currently open tool/modal was uninstalled or disabled, fall back safely to Media Bin
   useEffect(() => {
     if (modulesLoading) return
-    if (activeTool !== 'media_bin' && !getModule(activeTool)) {
+    if (activeTool !== 'media_bin' && activeTool !== 'project_dashboard' && !getModule(activeTool)) {
       setActiveTool('media_bin')
     }
     if (openModalModuleId && !getModule(openModalModuleId)) {
@@ -136,8 +115,8 @@ export default function App() {
 
   const handleSelectTool = useCallback(
     (toolId) => {
-      if (toolId === 'media_bin') {
-        setActiveTool('media_bin')
+      if (toolId === 'media_bin' || toolId === 'project_dashboard') {
+        setActiveTool(toolId)
         return
       }
       const mod = getModule(toolId)
@@ -212,6 +191,27 @@ export default function App() {
     }
   }, [])
 
+  const globalJobs = useGlobalJobs({ onRefreshProjects: loadProjects, onNotify: notify })
+
+  useScreenTimeTracker({
+    projectPath: currentProject?.path || '',
+    toolId: currentProject ? activeTool : hubView === 'dashboard' ? 'dashboard' : 'workspace',
+  })
+
+  const mergedActiveByModule = useMemo(
+    () => ({ ...activeJobsByModule, ...globalJobs.activeByModule }),
+    [activeJobsByModule, globalJobs.activeByModule]
+  )
+
+  const handleJumpToJobTool = useCallback(
+    (moduleId) => {
+      setJobsDrawerOpen(false)
+      if (moduleId === 'manager') setManagerTab('models')
+      else handleSelectTool(moduleId)
+    },
+    [handleSelectTool]
+  )
+
   const loadStatus = useCallback(() => {
     fetch(`${API_URL}/api/system/health`)
       .then((res) => (res.ok ? res.json() : null))
@@ -281,21 +281,33 @@ export default function App() {
     }
   }, [treeLoaded, activeProjectPath, currentProject])
 
-  const handleOpenProject = useCallback((projectPath) => {
+  const handleOpenProject = useCallback((projectPath, initialTool = 'media_bin', initialFolder = '') => {
     setActiveProjectPath(projectPath)
-    setActiveFolder(projectPath)
+    setActiveFolder(initialFolder || projectPath)
     setSelectedFile(null)
-    setActiveTool('media_bin')
+    setActiveTool(initialTool || 'media_bin')
     setDroppedFile(null)
     restoredFileRef.current = true
     setProjectInUrl(projectPath)
   }, [])
 
-  const handleBackToHub = useCallback(() => {
+  const handleCompressGlobalFile = useCallback((file) => {
+    if (!file?.project_path) return
+    setActiveProjectPath(file.project_path)
+    setActiveFolder(file.folder_path || file.project_path)
+    setSelectedFile(null)
+    setDroppedFile({ name: file.name, path: file.path, kind: file.kind, size: file.size_bytes, type: 'file' })
+    setActiveTool('video_to_audio')
+    restoredFileRef.current = true
+    setProjectInUrl(file.project_path)
+  }, [])
+
+  const handleBackToHub = useCallback((nextHubView = 'projects') => {
     setActiveProjectPath('')
     setActiveFolder('')
     setSelectedFile(null)
     setActiveTool('media_bin')
+    setHubView(typeof nextHubView === 'string' ? nextHubView : 'projects')
     setDroppedFile(null)
     restoredFileRef.current = true
     setProjectInUrl('')
@@ -343,31 +355,8 @@ export default function App() {
   const handleUpdate = async () => {
     setUpdating(true)
     try {
-      const res = await fetch(`${API_URL}/api/system/update`, { method: 'POST' })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.detail || `Update failed (${res.status})`)
-
-      if (data.updated) {
-        const syncedText =
-          Array.isArray(data.synced) && data.synced.length > 0
-            ? ` Synced: ${data.synced.join(', ')}.`
-            : ''
-        setUpdateDialog({
-          kind: 'done',
-          title: 'Update Done',
-          restartRequired: Boolean(data.restart_required),
-          message: `Fstudio has been updated successfully.${syncedText}${
-            data.restart_required ? ' Restart is recommended to load updated backend code.' : ''
-          }`,
-        })
-      } else {
-        setUpdateDialog({
-          kind: 'up-to-date',
-          title: 'Up to Date',
-          message: 'You are already running the latest version.',
-        })
-      }
-
+      const dialog = await runCoreUpdateRequest()
+      setUpdateDialog(dialog)
       loadStatus()
       loadProjects()
       refreshModules()
@@ -383,7 +372,10 @@ export default function App() {
   }
 
   const hasActiveDeck = Boolean(
-    currentProject && activeTool !== 'media_bin' && getModule(activeTool)?.ui_slots?.deck
+    currentProject &&
+      activeTool !== 'media_bin' &&
+      activeTool !== 'project_dashboard' &&
+      getModule(activeTool)?.ui_slots?.deck
   )
 
   return (
@@ -393,10 +385,12 @@ export default function App() {
           <TopHeader
             currentProject={currentProject}
             activeFolder={activeFolder}
+            activeTool={activeTool}
+            hubView={hubView}
             selectedFile={selectedFile}
             projectsRoot={projectsRoot}
             headerActions={headerActions}
-            activeJobsByModule={activeJobsByModule}
+            activeJobsByModule={mergedActiveByModule}
             showFoldersToggle={hasActiveDeck}
             mediaDrawerOpen={mediaDrawerOpen}
             onToggleMediaDrawer={() => setMediaDrawerOpen((o) => !o)}
@@ -405,7 +399,7 @@ export default function App() {
             health={health}
             theme={theme}
             onChangeTheme={setTheme}
-            onBackToHub={handleBackToHub}
+            onBackToHub={() => handleBackToHub('projects')}
           />
         }
         sidebar={
@@ -413,11 +407,13 @@ export default function App() {
             currentProject={currentProject}
             projectsCount={topLevelProjects.length}
             projectsRoot={projectsRoot}
+            hubView={hubView}
+            onSelectHubView={setHubView}
             activeTool={activeTool}
             rightDrawerOpen={Boolean(rightDrawerModule && rightDrawerOpen)}
             rightDrawerModuleId={rightDrawerModule?.id || ''}
             onSelectTool={handleSelectTool}
-            onBackToHub={handleBackToHub}
+            onBackToHub={() => handleBackToHub('projects')}
             updateInfo={updateInfo}
             updating={updating}
             onUpdate={handleUpdate}
@@ -428,13 +424,35 @@ export default function App() {
           />
         }
         footer={
-          <StatusBar
-            currentProject={currentProject}
-            activeFolder={activeFolder}
-            projectsRoot={projectsRoot}
-            activeJobCount={totalActiveJobs}
-            health={health} onOpenAbout={() => setManagerTab('about')}
-          />
+          <>
+            <GlobalJobsBar
+              jobs={globalJobs.jobs}
+              activeJobs={globalJobs.activeJobs}
+              finishedJobs={globalJobs.finishedJobs}
+              overallPercent={globalJobs.overallPercent}
+              expanded={jobsDrawerOpen}
+              onToggleExpand={() => setJobsDrawerOpen((o) => !o)}
+              onCancelJob={globalJobs.cancelJob}
+              onClearFinished={globalJobs.clearFinished}
+              onOpenTool={handleJumpToJobTool}
+            />
+            <StatusBar
+              currentProject={currentProject}
+              activeFolder={activeFolder}
+              projectsRoot={projectsRoot}
+              activeJobCount={Math.max(totalActiveJobs, globalJobs.activeCount)}
+              failedJobCount={globalJobs.finishedJobs.filter((j) => j.status === 'error').length}
+              totalJobCount={globalJobs.jobs.length}
+              overallPercent={globalJobs.overallPercent}
+              diskFreeGb={globalJobs.diskFreeGb}
+              diskLow={globalJobs.diskLow}
+              jobsDrawerOpen={jobsDrawerOpen}
+              onToggleJobsDrawer={() => setJobsDrawerOpen((o) => !o)}
+              onOpenDashboard={() => (currentProject ? setActiveTool('project_dashboard') : setHubView('dashboard'))}
+              health={health}
+              onOpenAbout={() => setManagerTab('about')}
+            />
+          </>
         }
       >
         {!treeLoaded && activeProjectPath ? (
@@ -465,11 +483,22 @@ export default function App() {
             onReportJobs={reportModuleJobs}
             onNotify={notify}
           />
+        ) : hubView === 'dashboard' ? (
+          <StudioDashboard
+            canCompress={Boolean(getModule('video_to_audio'))}
+            onOpenProject={(path) => handleOpenProject(path, 'media_bin')}
+            onInspectProjectStorage={(path) => handleOpenProject(path, 'project_dashboard')}
+            onOpenFileInProject={(file) => handleOpenProject(file.project_path, 'media_bin', file.folder_path)}
+            onCompressFileInProject={handleCompressGlobalFile}
+            onRefreshProjects={loadProjects}
+            onOpenManager={(tab = 'storage') => setManagerTab(typeof tab === 'string' ? tab : 'storage')}
+            onNotify={notify}
+          />
         ) : (
           <ProjectHub
             projects={topLevelProjects}
             projectsRoot={projectsRoot}
-            onOpenProject={handleOpenProject}
+            onOpenProject={(path) => handleOpenProject(path, 'media_bin')}
             onRefresh={loadProjects}
             onOpenSettings={() => setSettingsOpen(true)}
           />
@@ -535,58 +564,16 @@ export default function App() {
         }}
       />
 
-      {/* Update Status Popup */}
-      <Modal
-        open={Boolean(updateDialog)}
+      <UpdateStatusModal
+        dialog={updateDialog}
         onClose={() => setUpdateDialog(null)}
-        title={updateDialog?.title || ''}
-        icon={updateDialog?.kind === 'error' ? AlertCircle : CheckCircle2}
-        iconClassName={updateDialog?.kind === 'error' ? 'text-danger' : 'text-accent'}
-        maxWidth="max-w-xs"
-      >
-        {updateDialog && (
-          <div className="p-4 space-y-3">
-            <p className="text-xs text-ink-2 leading-relaxed">{updateDialog.message}</p>
-            <div className="flex justify-end gap-2 pt-1">
-              {updateDialog.restartRequired ? (
-                <>
-                  <Button variant="ghost" size="md" onClick={() => setUpdateDialog(null)}>
-                    Later
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="md"
-                    icon={RotateCw}
-                    onClick={() => handleRestartApp('update', { skipConfirm: true })}
-                  >
-                    Restart Now
-                  </Button>
-                </>
-              ) : (
-                <Button variant="secondary" size="md" onClick={() => setUpdateDialog(null)}>
-                  OK
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-      </Modal>
+        onRestartNow={() => handleRestartApp('update', { skipConfirm: true })}
+      />
 
-      <ConfirmDialog
-        open={Boolean(restartConfirm)}
+      <RestartConfirmModal
+        restartConfirm={restartConfirm}
         onClose={() => setRestartConfirm(null)}
         onConfirm={() => executeRestart(restartConfirm?.reason || 'user')}
-        tone={restartConfirm?.activeJobs > 0 ? 'warning' : 'accent'}
-        icon={restartConfirm?.activeJobs > 0 ? undefined : RotateCw}
-        title={restartConfirm?.activeJobs > 0 ? 'Background Jobs Running' : 'Restart Fstudio?'}
-        message={
-          restartConfirm?.activeJobs > 0
-            ? `${restartConfirm.activeJobs} background job${restartConfirm.activeJobs === 1 ? ' is' : 's are'} still running. Restarting now will interrupt them.`
-            : 'Backend, frontend, and the terminal launcher will restart and reload this page automatically.'
-        }
-        confirmLabel={restartConfirm?.activeJobs > 0 ? 'Restart Anyway' : 'Restart'}
-        cancelLabel="Cancel"
-        confirmIcon={RotateCw}
       />
 
       <RestartOverlay state={restartState} onDismiss={() => setRestartState(null)} />

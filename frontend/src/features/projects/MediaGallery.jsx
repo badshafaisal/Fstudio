@@ -1,29 +1,12 @@
-import { useMemo, useRef, useState } from 'react'
-import {
-  ArrowUp,
-  ChevronRight,
-  FilePlus,
-  FolderPlus,
-  RefreshCw,
-  Upload,
-} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUp, ChevronRight, FilePlus, FolderPlus, RefreshCw, Upload } from 'lucide-react'
 import { API_URL } from '../../api/client.js'
-import {
-  BackFolderCard,
-  Button,
-  EmptyState,
-  FolderCard,
-  IconButton,
-  MediaPreviewCard,
-  PillTabs,
-  attachMiniDragGhost,
-} from '../../components/ui'
+import { BackFolderCard, Button, EmptyState, FolderCard, IconButton, MediaPreviewCard, PillTabs, attachMiniDragGhost } from '../../components/ui'
+import MoveToProjectModal from './MoveToProjectModal.jsx'
 
 const FILTERS = [
-  { id: 'all', label: 'All' },
-  { id: 'video', label: 'Videos' },
-  { id: 'audio', label: 'Audio' },
-  { id: 'image', label: 'Images' },
+  { id: 'all', label: 'All' }, { id: 'video', label: 'Videos' },
+  { id: 'audio', label: 'Audio' }, { id: 'image', label: 'Images' },
   { id: 'text', label: 'Scripts & Subs' },
 ]
 
@@ -78,6 +61,7 @@ function countFolderStats(folder) {
 export default function MediaGallery({
   compact = false,
   currentProject,
+  projects = [],
   activeFolder,
   setActiveFolder,
   selectedFile,
@@ -91,7 +75,10 @@ export default function MediaGallery({
   const [draggingPath, setDraggingPath] = useState('')
   const [externalDropHover, setExternalDropHover] = useState(false)
   const [activeAuditionPath, setActiveAuditionPath] = useState('')
+  const [movingItem, setMovingItem] = useState(null)
+  const [visibleCount, setVisibleCount] = useState(48)
   const fileInputRef = useRef(null)
+  const loadMoreRef = useRef(null)
 
   const currentFolderPath = activeFolder || currentProject.path
   const currentNode = useMemo(
@@ -113,6 +100,28 @@ export default function MediaGallery({
   }, [directFiles, allNestedFiles, filter])
 
   const showingNested = filter !== 'all' || (directFiles.length === 0 && allNestedFiles.length > 0)
+
+  useEffect(() => {
+    setVisibleCount(48)
+  }, [currentFolderPath, filter])
+
+  const visibleFiles = useMemo(() => files.slice(0, visibleCount), [files, visibleCount])
+  const remainingCount = Math.max(0, files.length - visibleFiles.length)
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current
+    if (!sentinel || remainingCount <= 0) return undefined
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCount((prev) => Math.min(files.length, prev + 48))
+        }
+      },
+      { rootMargin: '240px' }
+    )
+    obs.observe(sentinel)
+    return () => obs.disconnect()
+  }, [remainingCount, files.length])
 
   const breadcrumbs = useMemo(() => {
     const rel = currentNode.path.slice(currentProject.path.length).replace(/^\/+/, '')
@@ -490,6 +499,7 @@ export default function MediaGallery({
                   subCount={subCount}
                   dropActive={dropTargetPath === folder.path}
                   onClick={() => setActiveFolder(folder.path)}
+                  onMove={(e) => { e.stopPropagation(); setMovingItem(folder) }}
                   onRename={(e) => handleRename(e, folder)}
                   onDelete={(e) => handleDelete(e, folder)}
                   onDragStart={(e) => handleItemDragStart(e, folder)}
@@ -532,25 +542,56 @@ export default function MediaGallery({
             description="Drop files from your computer here, click Upload, or open a subfolder above."
           />
         ) : (
-          <div className="flex flex-wrap gap-2.5 items-start">
-            {files.map((item) => (
-              <MediaPreviewCard
-                key={item.path}
-                item={item}
-                selected={selectedFile?.source !== 'inbox' && selectedFile?.path === item.path}
-                dragging={draggingPath === item.path}
-                activeAuditionKey={activeAuditionPath}
-                onAuditionStart={setActiveAuditionPath}
-                onSelect={setSelectedFile}
-                onRename={handleRename}
-                onDelete={handleDelete}
-                onDragStart={handleItemDragStart}
-                onDragEnd={handleItemDragEnd}
-              />
-            ))}
-          </div>
+          <>
+            <div className="flex flex-wrap gap-2.5 items-start">
+              {visibleFiles.map((item) => (
+                <MediaPreviewCard
+                  key={item.path}
+                  item={item}
+                  selected={selectedFile?.source !== 'inbox' && selectedFile?.path === item.path}
+                  dragging={draggingPath === item.path}
+                  activeAuditionKey={activeAuditionPath}
+                  onAuditionStart={setActiveAuditionPath}
+                  onSelect={setSelectedFile}
+                  onMove={(e, it) => { e.stopPropagation(); setMovingItem(it) }}
+                  onRename={handleRename}
+                  onDelete={handleDelete}
+                  onDragStart={handleItemDragStart}
+                  onDragEnd={handleItemDragEnd}
+                />
+              ))}
+            </div>
+            {remainingCount > 0 && (
+              <div ref={loadMoreRef} className="pt-2 flex items-center justify-center gap-2">
+                <Button
+                  size="xs"
+                  variant="secondary"
+                  onClick={() => setVisibleCount((prev) => Math.min(files.length, prev + 48))}
+                >
+                  Load more ({remainingCount} remaining)
+                </Button>
+                <Button size="xs" variant="ghost" onClick={() => setVisibleCount(files.length)}>
+                  Show all
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </div>
+
+      <MoveToProjectModal
+        item={movingItem}
+        projects={projects.length > 0 ? projects : [currentProject]}
+        currentProjectPath={currentProject.path}
+        onClose={() => setMovingItem(null)}
+        onMoved={async ({ item: moved, oldPath, newPath, targetProjectName }) => {
+          if (selectedFile?.path === oldPath || selectedFile?.path?.startsWith(`${oldPath}/`)) {
+            setSelectedFile(null)
+          }
+          await onRefresh?.()
+          onNotify?.(`Moved "${moved.name}" → ${targetProjectName} (${newPath})`, 'success')
+        }}
+      />
     </section>
   )
 }

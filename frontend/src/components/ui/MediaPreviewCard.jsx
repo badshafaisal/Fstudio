@@ -1,12 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { Film, Pause, Play } from 'lucide-react'
-import { isProxyVideo, rawFileUrl, videoStreamUrl } from '../../api/client.js'
+import { API_URL, isProxyVideo, mediaThumbUrl, rawFileUrl, videoStreamUrl } from '../../api/client.js'
 import Badge from './Badge.jsx'
 import Button from './Button.jsx'
 import MediaCard from './MediaCard.jsx'
 import MediaKindIcon from './MediaKindIcon.jsx'
 
 const WIDE_RATIO = 16 / 9
+const HOVER_MOUNT_DELAY_MS = 180
+
+/** Explicitly tear down a Chromium WebMediaPlayer pipeline so threads & GPU frames free immediately. */
+function releaseMediaElement(el) {
+  if (!el) return
+  try {
+    el.pause()
+    el.removeAttribute('src')
+    el.load()
+  } catch {
+    // Ignore cleanup errors during unmount
+  }
+}
 
 function VideoPreviewCard({
   item,
@@ -16,50 +29,64 @@ function VideoPreviewCard({
   alwaysShowActions,
   footerMeta,
   onSelect,
+  onMove,
   onRename,
   onDelete,
   onDragStart,
   onDragEnd,
 }) {
   const videoRef = useRef(null)
+  const hoverTimerRef = useRef(null)
   const [hovering, setHovering] = useState(false)
+  const [videoMounted, setVideoMounted] = useState(false)
+  const [videoReady, setVideoReady] = useState(false)
+  const [videoFailed, setVideoFailed] = useState(false)
   const [scrubPct, setScrubPct] = useState(0)
   const [thumbFailed, setThumbFailed] = useState(false)
   const [aspectRatio, setAspectRatio] = useState(WIDE_RATIO)
 
+  const thumbUrl = mediaThumbUrl(item)
   const streamUrl = videoStreamUrl(item)
   const proxyVideo = isProxyVideo(item)
   const ext = item.name.includes('.') ? item.name.split('.').pop().toUpperCase() : 'VID'
   const isVertical = aspectRatio < 0.85
 
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current)
+      releaseMediaElement(videoRef.current)
+    }
+  }, [])
+
   const handleMouseEnter = () => {
     setHovering(true)
-    const v = videoRef.current
-    if (v && !thumbFailed) {
-      v.muted = true
-      v.play().catch(() => {})
-    }
+    if (videoFailed) return
+    if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current)
+    hoverTimerRef.current = window.setTimeout(() => {
+      setVideoMounted(true)
+    }, HOVER_MOUNT_DELAY_MS)
   }
 
   const handleMouseMove = (e) => {
-    const v = videoRef.current
-    if (!v || !Number.isFinite(v.duration) || v.duration <= 0) return
     const rect = e.currentTarget.getBoundingClientRect()
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
     setScrubPct(ratio * 100)
-    v.currentTime = ratio * v.duration
+    const v = videoRef.current
+    if (v && Number.isFinite(v.duration) && v.duration > 0) {
+      v.currentTime = ratio * v.duration
+    }
   }
 
   const handleMouseLeave = () => {
     setHovering(false)
-    const v = videoRef.current
-    if (v) {
-      v.pause()
-      if (Number.isFinite(v.duration) && v.duration > 0) {
-        v.currentTime = 0
-      }
-    }
     setScrubPct(0)
+    if (hoverTimerRef.current) {
+      window.clearTimeout(hoverTimerRef.current)
+      hoverTimerRef.current = null
+    }
+    releaseMediaElement(videoRef.current)
+    setVideoReady(false)
+    setVideoMounted(false)
   }
 
   return (
@@ -79,6 +106,7 @@ function VideoPreviewCard({
         onMouseLeave: handleMouseLeave,
       }}
       onClick={() => onSelect && onSelect(item)}
+      onMove={onMove ? (e) => onMove(e, item) : undefined}
       onRename={onRename ? (e) => onRename(e, item) : undefined}
       onDelete={onDelete ? (e) => onDelete(e, item) : undefined}
       onDragStart={onDragStart ? (e) => onDragStart(e, item) : undefined}
@@ -96,18 +124,17 @@ function VideoPreviewCard({
         </>
       }
     >
+      {/* Lightweight JPEG poster thumbnail at rest (zero <video> decoders until hover!) */}
       {!thumbFailed ? (
-        <video
-          ref={videoRef}
-          src={streamUrl}
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          onLoadedMetadata={(e) => {
-            const vw = e.currentTarget.videoWidth
-            const vh = e.currentTarget.videoHeight
-            if (vw > 0 && vh > 0) setAspectRatio(vw / vh)
+        <img
+          src={thumbUrl}
+          alt={item.name}
+          loading="lazy"
+          decoding="async"
+          onLoad={(e) => {
+            const nw = e.currentTarget.naturalWidth
+            const nh = e.currentTarget.naturalHeight
+            if (nw > 0 && nh > 0) setAspectRatio(nw / nh)
           }}
           onError={() => setThumbFailed(true)}
           className="w-full h-full object-cover block"
@@ -117,6 +144,33 @@ function VideoPreviewCard({
           <Film className="w-5 h-5" />
           <span className="text-[9px]">Preview</span>
         </div>
+      )}
+
+      {/* Single on-demand <video> mounted ONLY while actively hovering this card */}
+      {videoMounted && !videoFailed && (
+        <video
+          ref={videoRef}
+          src={streamUrl}
+          muted
+          loop
+          autoPlay
+          playsInline
+          preload="metadata"
+          onLoadedMetadata={(e) => {
+            const vw = e.currentTarget.videoWidth
+            const vh = e.currentTarget.videoHeight
+            if (vw > 0 && vh > 0) setAspectRatio(vw / vh)
+          }}
+          onCanPlay={() => setVideoReady(true)}
+          onError={() => {
+            releaseMediaElement(videoRef.current)
+            setVideoFailed(true)
+            setVideoMounted(false)
+          }}
+          className={`absolute inset-0 w-full h-full object-cover block transition-opacity duration-150 ${
+            videoReady ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
       )}
 
       {!hovering && (
@@ -150,13 +204,16 @@ function ImagePreviewCard({
   alwaysShowActions,
   footerMeta,
   onSelect,
+  onMove,
   onRename,
   onDelete,
   onDragStart,
   onDragEnd,
 }) {
   const [aspectRatio, setAspectRatio] = useState(1.2)
+  const [useRawFallback, setUseRawFallback] = useState(false)
   const isVertical = aspectRatio < 0.85
+  const imgSrc = useRawFallback ? rawFileUrl(item) : mediaThumbUrl(item)
 
   return (
     <MediaCard
@@ -171,6 +228,7 @@ function ImagePreviewCard({
       stageClassName="bg-input flex items-center justify-center"
       footerIcon={<MediaKindIcon kind="image" className="w-3 h-3 shrink-0" />}
       onClick={() => onSelect && onSelect(item)}
+      onMove={onMove ? (e) => onMove(e, item) : undefined}
       onRename={onRename ? (e) => onRename(e, item) : undefined}
       onDelete={onDelete ? (e) => onDelete(e, item) : undefined}
       onDragStart={onDragStart ? (e) => onDragStart(e, item) : undefined}
@@ -182,13 +240,17 @@ function ImagePreviewCard({
       }
     >
       <img
-        src={rawFileUrl(item)}
+        src={imgSrc}
         alt={item.name}
         loading="lazy"
+        decoding="async"
         onLoad={(e) => {
           const nw = e.currentTarget.naturalWidth
           const nh = e.currentTarget.naturalHeight
           if (nw > 0 && nh > 0) setAspectRatio(nw / nh)
+        }}
+        onError={() => {
+          if (!useRawFallback) setUseRawFallback(true)
         }}
         className="w-full h-full object-cover block studio-thumb-zoom"
       />
@@ -206,6 +268,7 @@ function AudioPreviewCard({
   alwaysShowActions,
   footerMeta,
   onSelect,
+  onMove,
   onRename,
   onDelete,
   onDragStart,
@@ -216,21 +279,24 @@ function AudioPreviewCard({
   const auditionKey = `${item.source || 'project'}:${item.path}`
 
   useEffect(() => {
-    const a = audioRef.current
-    if (a && !a.paused && activeAuditionKey && activeAuditionKey !== auditionKey) {
-      a.pause()
+    if (playing && activeAuditionKey && activeAuditionKey !== auditionKey) {
+      releaseMediaElement(audioRef.current)
+      setPlaying(false)
     }
-  }, [activeAuditionKey, auditionKey])
+  }, [activeAuditionKey, auditionKey, playing])
+
+  useEffect(() => {
+    return () => releaseMediaElement(audioRef.current)
+  }, [])
 
   const togglePlay = (e) => {
     e.stopPropagation()
-    const a = audioRef.current
-    if (!a) return
-    if (a.paused) {
-      if (onAuditionStart) onAuditionStart(auditionKey)
-      a.play().catch(() => {})
+    if (!playing) {
+      onAuditionStart?.(auditionKey)
+      setPlaying(true)
     } else {
-      a.pause()
+      releaseMediaElement(audioRef.current)
+      setPlaying(false)
     }
   }
 
@@ -246,6 +312,7 @@ function AudioPreviewCard({
       stageClassName="bg-input flex flex-col items-center justify-center gap-2.5 px-3"
       footerIcon={<MediaKindIcon kind="audio" className="w-3 h-3 shrink-0" />}
       onClick={() => onSelect && onSelect(item)}
+      onMove={onMove ? (e) => onMove(e, item) : undefined}
       onRename={onRename ? (e) => onRename(e, item) : undefined}
       onDelete={onDelete ? (e) => onDelete(e, item) : undefined}
       onDragStart={onDragStart ? (e) => onDragStart(e, item) : undefined}
@@ -273,21 +340,135 @@ function AudioPreviewCard({
         <span>{playing ? 'Pause' : 'Audition'}</span>
       </Button>
 
-      <audio
-        ref={audioRef}
-        src={rawFileUrl(item)}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-        className="hidden"
-      />
+      {/* Mount <audio> ONLY while actively auditioning — zero idle WebMediaPlayers */}
+      {playing && (
+        <audio
+          ref={audioRef}
+          src={rawFileUrl(item)}
+          autoPlay
+          preload="auto"
+          onEnded={() => {
+            releaseMediaElement(audioRef.current)
+            setPlaying(false)
+          }}
+          onError={() => {
+            releaseMediaElement(audioRef.current)
+            setPlaying(false)
+          }}
+          className="hidden"
+        />
+      )}
+    </MediaCard>
+  )
+}
+
+const SNIPPET_CACHE = new Map()
+
+function TextPreviewCard({
+  item,
+  selected,
+  dragging,
+  topRightActions,
+  alwaysShowActions,
+  footerMeta,
+  onSelect,
+  onMove,
+  onRename,
+  onDelete,
+  onDragStart,
+  onDragEnd,
+}) {
+  const hostRef = useRef(null)
+  const cacheKey = `${item.path}:${item.modified || 0}:${item.size || 0}`
+  const [lines, setLines] = useState(() => SNIPPET_CACHE.get(cacheKey) || null)
+  const ext = item.name.includes('.') ? item.name.split('.').pop().toUpperCase() : 'TXT'
+  const isProjectFile = item.source !== 'inbox'
+
+  useEffect(() => {
+    if (!isProjectFile || !item.path || SNIPPET_CACHE.has(cacheKey)) return undefined
+    const node = hostRef.current
+    if (!node) return undefined
+    let active = true
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return
+        obs.disconnect()
+        fetch(`${API_URL}/api/files/snippet?path=${encodeURIComponent(item.path)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (!active || !data) return
+            const nextLines = Array.isArray(data.lines) ? data.lines : []
+            if (SNIPPET_CACHE.size > 400) SNIPPET_CACHE.clear()
+            SNIPPET_CACHE.set(cacheKey, nextLines)
+            setLines(nextLines)
+          })
+          .catch(() => {})
+      },
+      { rootMargin: '120px' }
+    )
+    obs.observe(node)
+    return () => {
+      active = false
+      obs.disconnect()
+    }
+  }, [cacheKey, isProjectFile, item.path])
+
+  const hasPreview = Array.isArray(lines) && lines.length > 0
+
+  return (
+    <MediaCard
+      item={item}
+      ratio={1.25}
+      selected={selected}
+      dragging={dragging}
+      footerMeta={footerMeta}
+      topRightActions={topRightActions}
+      alwaysShowActions={alwaysShowActions}
+      stageClassName="bg-input"
+      footerIcon={<MediaKindIcon kind={item.kind} className="w-3 h-3 shrink-0" />}
+      onClick={() => onSelect && onSelect(item)}
+      onMove={onMove ? (e) => onMove(e, item) : undefined}
+      onRename={onRename ? (e) => onRename(e, item) : undefined}
+      onDelete={onDelete ? (e) => onDelete(e, item) : undefined}
+      onDragStart={onDragStart ? (e) => onDragStart(e, item) : undefined}
+      onDragEnd={onDragEnd}
+      topLeftBadges={
+        <Badge tone={item.kind === 'subtitle' ? 'accent' : 'info'} mono size="xxs" style={{ backgroundColor: 'var(--bg-overlay)' }}>
+          {ext}
+        </Badge>
+      }
+    >
+      <div ref={hostRef} className="w-full h-full relative overflow-hidden">
+        {hasPreview ? (
+          <div className="w-full h-full px-2.5 pt-7 pb-2 text-[10px] leading-[1.42] text-ink-2 font-sans space-y-0.5 select-none">
+            {lines.slice(0, 5).map((ln, idx) => (
+              <p
+                key={idx}
+                className={`truncate ${idx === 0 ? 'font-semibold text-ink' : 'text-ink-2/90'}`}
+              >
+                {ln}
+              </p>
+            ))}
+            <div
+              className="absolute inset-x-0 bottom-0 h-5 pointer-events-none"
+              style={{ background: 'linear-gradient(to bottom, transparent, var(--bg-input))' }}
+            />
+          </div>
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 p-2">
+            <MediaKindIcon kind={item.kind} className="w-6 h-6 shrink-0" />
+            <span className="text-[9px] font-mono uppercase text-ink-muted">.{ext}</span>
+          </div>
+        )}
+      </div>
     </MediaCard>
   )
 }
 
 /**
  * Single Global Media Preview Card used by BOTH MediaGallery and Global Downloads.
- * Automatically renders DaVinci hover-scrub video, adaptive-ratio image, inline audio audition, or file badge.
+ * Uses lightweight cached poster thumbnails at rest and mounts at most one <video>/<audio>
+ * pipeline on hover/audition so large projects (100+ videos) never hit Chromium's SIGILL limit.
  */
 export default function MediaPreviewCard({
   item,
@@ -299,6 +480,7 @@ export default function MediaPreviewCard({
   alwaysShowActions = false,
   footerMeta = null,
   onSelect,
+  onMove,
   onRename,
   onDelete,
   onDragStart,
@@ -314,6 +496,7 @@ export default function MediaPreviewCard({
         alwaysShowActions={alwaysShowActions}
         footerMeta={footerMeta}
         onSelect={onSelect}
+        onMove={onMove}
         onRename={onRename}
         onDelete={onDelete}
         onDragStart={onDragStart}
@@ -332,6 +515,7 @@ export default function MediaPreviewCard({
         alwaysShowActions={alwaysShowActions}
         footerMeta={footerMeta}
         onSelect={onSelect}
+        onMove={onMove}
         onRename={onRename}
         onDelete={onDelete}
         onDragStart={onDragStart}
@@ -352,6 +536,26 @@ export default function MediaPreviewCard({
         alwaysShowActions={alwaysShowActions}
         footerMeta={footerMeta}
         onSelect={onSelect}
+        onMove={onMove}
+        onRename={onRename}
+        onDelete={onDelete}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
+      />
+    )
+  }
+
+  if (item.kind === 'text' || item.kind === 'subtitle') {
+    return (
+      <TextPreviewCard
+        item={item}
+        selected={selected}
+        dragging={dragging}
+        topRightActions={topRightActions}
+        alwaysShowActions={alwaysShowActions}
+        footerMeta={footerMeta}
+        onSelect={onSelect}
+        onMove={onMove}
         onRename={onRename}
         onDelete={onDelete}
         onDragStart={onDragStart}
@@ -371,6 +575,7 @@ export default function MediaPreviewCard({
       alwaysShowActions={alwaysShowActions}
       stageClassName="bg-input flex flex-col items-center justify-center gap-1.5 p-2"
       onClick={() => onSelect && onSelect(item)}
+      onMove={onMove ? (e) => onMove(e, item) : undefined}
       onRename={onRename ? (e) => onRename(e, item) : undefined}
       onDelete={onDelete ? (e) => onDelete(e, item) : undefined}
       onDragStart={onDragStart ? (e) => onDragStart(e, item) : undefined}

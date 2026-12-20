@@ -55,10 +55,17 @@
       </section>
 
       <div class="project-bar">
-        <label for="select-project" class="project-label">Project</label>
-        <select id="select-project" class="select flex-1" aria-label="Active Fstudio project">
-          <option value="">Loading projects…</option>
-        </select>
+        <span class="project-label">Project</span>
+        <button
+          type="button"
+          id="active-project-pill"
+          class="project-sync-pill project-sync-empty"
+          title="Locked &amp; auto-synced with the open project in Fstudio. Switch projects inside Fstudio."
+        >
+          <span class="project-sync-dot"></span>
+          <span id="active-project-name" class="project-sync-name">Syncing…</span>
+          <span id="active-project-badge" class="project-sync-badge">Auto</span>
+        </button>
         <button type="button" id="btn-refresh" class="icon-btn" title="Refresh projects &amp; status" aria-label="Refresh">
           ↻
         </button>
@@ -121,13 +128,26 @@
 
           <div class="card">
             <div class="card-head">
-              <span class="card-title">Current Tab</span>
+              <span class="card-title">Current Tab → Research Hub</span>
+              <span class="hint">Alt+Shift+S</span>
             </div>
             <div id="current-tab-title" class="truncate text-strong">No active webpage</div>
             <div id="current-tab-url" class="truncate mono muted-xs">—</div>
+            <div class="grid-2 mt-2">
+              <input id="input-research-quick-note" type="text" class="input input-xs" placeholder="Quick note (optional)" />
+              <select id="select-research-quick-cat" class="select select-xs" aria-label="Research category">
+                <option value="">Auto Category</option>
+                <option value="youtube">YouTube</option>
+                <option value="wikipedia">Wikipedia</option>
+                <option value="archives">Archives</option>
+                <option value="social">Social</option>
+                <option value="ai_chat">AI Chat</option>
+                <option value="website">Website</option>
+              </select>
+            </div>
             <div class="row-gap mt-2">
               <button type="button" id="btn-pin-current" class="btn btn-primary btn-xs flex-1">
-                + Pin to Project
+                + Save to Research
               </button>
               <button type="button" id="btn-send-current-dl" class="btn btn-secondary btn-xs">
                 Download →
@@ -137,14 +157,25 @@
 
           <div class="card">
             <div class="card-head">
-              <span class="card-title">Saved Project Links</span>
-              <span id="links-count" class="badge">0</span>
+              <span class="card-title">Project Research Links</span>
+              <div class="row-gap">
+                <select id="select-links-cat-filter" class="select select-xs" style="width: 108px;" aria-label="Filter saved links by category">
+                  <option value="all">All</option>
+                  <option value="youtube">YouTube</option>
+                  <option value="wikipedia">Wikipedia</option>
+                  <option value="archives">Archives</option>
+                  <option value="social">Social</option>
+                  <option value="ai_chat">AI Chats</option>
+                  <option value="website">Websites</option>
+                </select>
+                <span id="links-count" class="badge">0</span>
+              </div>
             </div>
             <form id="form-add-link" class="add-link-form">
-              <input id="input-link-title" type="text" class="input input-xs" placeholder="Label (e.g. Script chat)" />
+              <input id="input-link-title" type="text" class="input input-xs" placeholder="Title / Note (optional)" />
               <div class="row-gap">
                 <input id="input-link-url" type="url" class="input input-xs mono flex-1" placeholder="https://…" />
-                <button type="submit" class="btn btn-secondary btn-xs">Add</button>
+                <button type="submit" class="btn btn-secondary btn-xs">Save</button>
               </div>
             </form>
             <div id="bookmarks-list" class="stack-list"></div>
@@ -168,6 +199,7 @@
 
               <div class="row-between mt-2">
                 <div class="row-gap">
+                  <button type="button" id="btn-clip-grab-ai" class="btn btn-primary btn-xs" title="Grab the latest Gemini / ChatGPT / Claude response from the active tab">✨ Grab AI Reply</button>
                   <button type="button" id="btn-clip-paste" class="btn btn-secondary btn-xs">Paste</button>
                   <button type="button" id="btn-clip-clear" class="btn btn-subtle btn-xs">Clear</button>
                 </div>
@@ -198,9 +230,14 @@
                     <select id="select-clip-ext" class="select w-ext"></select>
                   </div>
                 </div>
-                <button type="button" id="btn-clip-save" class="btn btn-primary w-full">
-                  Save New File to Project
-                </button>
+                <div class="row-gap">
+                  <button type="button" id="btn-clip-save" class="btn btn-primary flex-1">
+                    Save to Project
+                  </button>
+                  <button type="button" id="btn-clip-save-master" class="btn btn-secondary" title="Save globally into Master Scripts Library (available in all projects)">
+                    ★ Master
+                  </button>
+                </div>
               </div>
 
               <div id="clip-preset-fields" class="stack-sm mt-2 hidden">
@@ -374,38 +411,56 @@
         <section id="panel-scripts" class="tab-panel hidden" role="tabpanel">
           <div id="scripts-list-view" class="card">
             <div class="card-head">
-              <span class="card-title">Project Text &amp; Scripts</span>
-              <span id="scripts-count" class="badge">0</span>
+              <span class="card-title">Scripts &amp; Master Prompts</span>
+              <div class="row-gap">
+                <button type="button" id="btn-new-master" class="btn btn-secondary btn-xxs" title="Create a new global Master Script / Prompt">
+                  + Master
+                </button>
+                <span id="scripts-count" class="badge">0</span>
+              </div>
             </div>
-            <input id="input-scripts-search" type="search" class="input input-xs" placeholder="Filter scripts, prompts, .srt…" />
+            <div class="segmented mt-1" role="group" aria-label="Scripts source">
+              <button type="button" id="scripts-scope-master" class="seg-btn active">★ Master Library</button>
+              <button type="button" id="scripts-scope-project" class="seg-btn">Project Scripts</button>
+            </div>
+            <input id="input-scripts-search" type="search" class="input input-xs mt-2" placeholder="Search titles or content…" />
             <div id="scripts-list" class="stack-list mt-2"></div>
           </div>
 
           <div id="scripts-editor-view" class="card hidden">
             <div class="row-between">
               <button type="button" id="btn-script-back" class="btn btn-subtle btn-xs">← Back</button>
-              <span id="script-editor-dirty" class="badge hidden">Unsaved</span>
+              <div class="row-gap">
+                <span id="script-editor-scope" class="badge">Master</span>
+                <span id="script-editor-dirty" class="badge hidden">Unsaved</span>
+              </div>
             </div>
             <div id="script-editor-name" class="truncate text-strong mt-2"></div>
             <div id="script-editor-path" class="truncate mono muted-xs"></div>
 
             <div class="row-gap mt-2">
               <select id="select-prompt-template" class="select select-xs flex-1" aria-label="Copy prompt mode"></select>
-              <button type="button" id="btn-script-copy" class="btn btn-primary btn-xs">Copy</button>
+              <button type="button" id="btn-script-insert-ai" class="btn btn-primary btn-xs" title="Insert directly into Gemini / ChatGPT / Claude chat box">
+                → AI
+              </button>
+              <button type="button" id="btn-script-copy" class="btn btn-secondary btn-xs">Copy</button>
             </div>
 
-            <textarea id="textarea-script-editor" class="textarea mt-2" rows="13"></textarea>
+            <textarea id="textarea-script-editor" class="textarea mt-2" rows="12"></textarea>
 
             <div class="row-gap mt-2">
-              <button type="button" id="btn-script-save" class="btn btn-secondary btn-xs flex-1">
+              <button type="button" id="btn-script-save" class="btn btn-primary btn-xs flex-1">
                 Save Changes
               </button>
-              <button type="button" id="btn-script-to-clip" class="btn btn-subtle btn-xs" title="Send copy to Save / Clip tab to save under a new name">
-                Save as New…
+              <button type="button" id="btn-script-promote" class="btn btn-secondary btn-xs hidden" title="Save a copy to global Master Library">
+                ★ Master
+              </button>
+              <button type="button" id="btn-script-to-clip" class="btn btn-subtle btn-xs" title="Send copy to Save / Drop tab">
+                Clone…
               </button>
             </div>
             <div id="script-readonly-note" class="muted-xs mt-1 hidden">
-              Install the Script Editor module in Fstudio to save edits in-place (you can still copy or Save as New).
+              Install the Script Editor module in Fstudio to save edits in-place (you can still copy or insert into AI).
             </div>
           </div>
         </section>

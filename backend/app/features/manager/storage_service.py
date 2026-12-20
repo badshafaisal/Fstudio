@@ -20,7 +20,7 @@ def get_storage_summary() -> dict[str, Any]:
         {"id": "venv_tts", "label": "Voice GPU Runtime (venv-tts)", "path": str(rt / "venv-tts"), "bytes": path_size_bytes(rt / "venv-tts"), "clearable": False},
         {"id": "venv_tts_cpu", "label": "Voice Lite Runtime (venv-tts-cpu)", "path": str(rt / "venv-tts-cpu"), "bytes": path_size_bytes(rt / "venv-tts-cpu"), "clearable": False},
         {"id": "node_ffmpeg", "label": "Node.js + FFmpeg + Python", "path": str(rt), "bytes": path_size_bytes(rt / "node") + path_size_bytes(rt / "ffmpeg") + path_size_bytes(rt / "python"), "clearable": False},
-        {"id": "previews", "label": "Media Preview Proxies", "path": str(cache / "previews"), "bytes": path_size_bytes(cache / "previews"), "clearable": True, "cache_key": "previews"},
+        {"id": "previews", "label": "Media Previews & Thumbnails", "path": str(cache / "previews"), "bytes": path_size_bytes(cache / "previews") + path_size_bytes(cache / "thumbnails"), "clearable": True, "cache_key": "previews"},
         {"id": "tmp", "label": "Temporary Files (tmp)", "path": str(cache / "tmp"), "bytes": path_size_bytes(cache / "tmp"), "clearable": True, "cache_key": "tmp"},
         {"id": "uv", "label": "Python Package Cache (uv)", "path": str(cache / "uv"), "bytes": path_size_bytes(cache / "uv"), "clearable": True, "cache_key": "uv"},
         {"id": "npm", "label": "Node Package Cache (npm)", "path": str(cache / "npm"), "bytes": path_size_bytes(cache / "npm"), "clearable": True, "cache_key": "npm"},
@@ -65,6 +65,8 @@ def _wipe_dir_contents(target: Path) -> int:
 
 
 def clear_caches(targets: list[str]) -> dict[str, Any]:
+    from backend.app.core.job_queue import job_queue
+
     cache = settings.resolved_cache_dir
     mapping = {
         "previews": cache / "previews",
@@ -73,12 +75,26 @@ def clear_caches(targets: list[str]) -> dict[str, Any]:
         "npm": cache / "npm",
         "hf_legacy": cache / "hf",
     }
+    active_ids = {
+        str(j["job_id"])
+        for j in job_queue.list()
+        if str(j.get("status") or "") not in {"completed", "error", "cancelled"} and j.get("job_id")
+    }
     freed_total = 0
     cleared: list[str] = []
     for key in targets:
         tdir = mapping.get(key)
         if tdir is None:
             continue
-        freed_total += _wipe_dir_contents(tdir)
+        if key == "tmp" and active_ids:
+            from backend.app.features.analytics.cache_cleaner import safe_wipe_tmp_dir
+
+            freed, _ = safe_wipe_tmp_dir(tdir, active_ids)
+            freed_total += freed
+        elif key == "previews":
+            freed_total += _wipe_dir_contents(tdir)
+            freed_total += _wipe_dir_contents(cache / "thumbnails")
+        else:
+            freed_total += _wipe_dir_contents(tdir)
         cleared.append(key)
     return {"cleared": cleared, "freed_bytes": freed_total}

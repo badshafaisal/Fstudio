@@ -7,11 +7,31 @@ import threading
 from fastapi import HTTPException
 from backend.app.core.about import ABOUT_META
 from backend.app.core.config import ROOT_DIR, settings
-from backend.app.core.database import get_db_path, get_schema_version, init_db
+from backend.app.core.database import (
+    get_active_projects_dir,
+    get_app_setting,
+    get_db_path,
+    get_schema_version,
+    init_db,
+    set_app_setting,
+)
+from backend.app.core.job_queue import job_queue
 from backend.app.core.lifecycle import BOOT_ID, is_managed_launcher, schedule_full_restart
 from backend.app.shared.gpu_detect import active_compute_device, probe_nvidia_gpu
 
 _GIT_LOCK = threading.Lock()
+_ACTIVE_PROJECT_LOCK = threading.Lock()
+_ACTIVE_PROJECT_STATE: dict[str, object] = {"path": None, "updated_at": 0.0}
+_TERMINAL_JOB_STATES = {"completed", "error", "cancelled"}
+_NAMESPACE_META = {
+    "downloader": ("downloader", "URL Downloader"),
+    "tools": ("video_to_audio", "Video Tools"),
+    "video_to_audio": ("video_to_audio", "Video Tools"),
+    "subtitles": ("subtitles", "Subtitle Studio"),
+    "voice": ("voice", "Voice Studio Pro"),
+    "voice_lite": ("voice_lite", "Voice Studio Lite"),
+    "manager": ("manager", "Studio Manager"),
+}
 
 
 def _run_git(args: list[str], timeout: int = 20) -> subprocess.CompletedProcess[str]:
@@ -52,8 +72,57 @@ def _build_portable_tool_env() -> dict[str, str]:
     return env
 
 
+def get_active_project_service() -> dict:
+    """Return the project currently open in Fstudio (validated against projects root)."""
+    with _ACTIVE_PROJECT_LOCK:
+        cached = _ACTIVE_PROJECT_STATE["path"]
+        updated_at = float(_ACTIVE_PROJECT_STATE["updated_at"] or 0.0)
+    raw = str(cached) if cached is not None else get_app_setting("active_project_path", "").strip()
+    clean = raw.strip().replace("\\", "/").strip("/")
+    if "/" in clean:
+        clean = clean.split("/", 1)[0]
+    if clean:
+        proj_dir = (get_active_projects_dir() / clean).resolve()
+        root = get_active_projects_dir().resolve()
+        if not (proj_dir.is_dir() and root in proj_dir.parents):
+            clean = ""
+    return {
+        "project_path": clean,
+        "project_name": clean,
+        "updated_at": updated_at,
+    }
+
+
+def set_active_project_service(project_path: str) -> dict:
+    """Record the currently open Fstudio project so Companion extension stays strictly synced."""
+    import time
+
+    clean = (project_path or "").strip().replace("\\", "/").strip("/")
+    if "/" in clean:
+        clean = clean.split("/", 1)[0]
+    if clean:
+        root = get_active_projects_dir().resolve()
+        target = (root / clean).resolve()
+        if not (target.is_dir() and root in target.parents):
+            raise HTTPException(status_code=404, detail=f"Project '{clean}' not found.")
+    now = time.time()
+    with _ACTIVE_PROJECT_LOCK:
+        _ACTIVE_PROJECT_STATE["path"] = clean
+        _ACTIVE_PROJECT_STATE["updated_at"] = now
+    try:
+        set_app_setting("active_project_path", clean)
+    except Exception:
+        pass
+    return {
+        "project_path": clean,
+        "project_name": clean,
+        "updated_at": now,
+    }
+
+
 def get_health_info(loaded_features: list[str]) -> dict:
     gpu = probe_nvidia_gpu()
+    active_proj = get_active_project_service()
     return {
         "status": "ok",
         "boot_id": BOOT_ID,
@@ -68,6 +137,7 @@ def get_health_info(loaded_features: list[str]) -> dict:
         "root_dir": str(ROOT_DIR),
         "database_ready": get_db_path().is_file(),
         "schema_version": get_schema_version(),
+        "active_project": active_proj["project_path"],
         "loaded_features": loaded_features,
     }
 
@@ -331,3 +401,93 @@ def apply_git_update() -> dict:
         "restart_required": backend_changed,
         "message": f"Updated {old_head[:7]} -> {new_head[:7]}{sync_note}",
     }
+
+
+def _format_job_detail(job: dict) -> str:
+    detail = str(job.get("detail") or "").strip()
+    if detail:
+        return detail
+    parts = [str(job.get("speed") or "").strip(), f"ETA {job['eta']}" if job.get("eta") else ""]
+    joined = " · ".join(p for p in parts if p)
+    if joined:
+        return joined
+    return str(job.get("status") or "").replace("_", " ").title()
+
+
+def _format_job_title(job: dict) -> str:
+    for key in ("title", "filename", "source_name", "source_file", "model_name", "target_id", "url"):
+        val = str(job.get(key) or "").strip()
+        if val:
+            return Path(val).name if ("/" in val and not val.startswith("http")) else val
+    return f"Task {job.get('job_id', '')}"
+
+
+def _read_disk_free_gb() -> float | None:
+    try:
+        projects_dir = get_active_projects_dir()
+        target = projects_dir if projects_dir.exists() else ROOT_DIR
+        return round(shutil.disk_usage(target).free / (1024 ** 3), 2)
+    except OSError:
+        return None
+
+
+def list_all_jobs_service() -> dict:
+    """Unified live view of ALL background jobs across every Fstudio core/module worker."""
+    raw_jobs = job_queue.list()
+    normalized: list[dict] = []
+    active_by_module: dict[str, dict] = {}
+    active_percents: list[float] = []
+
+    for j in raw_jobs:
+        ns = str(j.get("namespace") or "system")
+        mod_id, mod_label = _NAMESPACE_META.get(ns, (ns, ns.replace("_", " ").title()))
+        status = str(j.get("status") or "queued")
+        active = status not in _TERMINAL_JOB_STATES
+        pct = round(max(0.0, min(100.0, float(j.get("percent") or 0.0))), 1)
+        if active:
+            active_percents.append(pct)
+            bucket = active_by_module.setdefault(mod_id, {"count": 0, "percent": 0.0})
+            bucket["count"] += 1
+            bucket["percent"] = max(bucket["percent"], pct)
+
+        normalized.append({
+            "job_id": j["job_id"],
+            "namespace": ns,
+            "module_id": mod_id,
+            "module_label": mod_label,
+            "title": _format_job_title(j),
+            "status": status,
+            "active": active,
+            "percent": pct,
+            "detail": _format_job_detail(j),
+            "error": str(j.get("error") or ""),
+            "output_file": str(j.get("output_file") or ""),
+            "created_at": float(j.get("created_at") or 0.0),
+            "updated_at": float(j.get("updated_at") or 0.0),
+        })
+
+    active_list = [x for x in normalized if x["active"]]
+    finished_list = [x for x in normalized if not x["active"]][:25]
+    ordered = active_list + finished_list
+
+    disk_free_gb = _read_disk_free_gb()
+    return {
+        "jobs": ordered,
+        "active_count": len(active_list),
+        "overall_percent": round(sum(active_percents) / len(active_percents), 1) if active_percents else 0.0,
+        "active_by_module": active_by_module,
+        "disk_free_gb": disk_free_gb,
+        "disk_low": disk_free_gb is not None and disk_free_gb < 2.0,
+    }
+
+
+def cancel_global_job_service(job_id: str) -> dict:
+    job = job_queue.cancel(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Background job not found.")
+    return {"status": "ok", "job_id": job_id}
+
+
+def clear_global_finished_jobs_service() -> dict:
+    removed = job_queue.clear_finished()
+    return {"status": "ok", "removed": removed}

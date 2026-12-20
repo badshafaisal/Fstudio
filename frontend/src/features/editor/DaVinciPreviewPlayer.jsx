@@ -205,6 +205,20 @@ export default function DaVinciPreviewPlayer({
 
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0
 
+  useEffect(() => {
+    const el = videoRef.current
+    return () => {
+      if (!el) return
+      try {
+        el.pause()
+        el.removeAttribute('src')
+        el.load()
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+  }, [srcUrl])
+
   return (
     <div
       ref={stageRef}

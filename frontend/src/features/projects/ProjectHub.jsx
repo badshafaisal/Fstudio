@@ -5,15 +5,17 @@ import {
   Film,
   Folder,
   FolderPlus,
+  HardDrive,
   Pencil,
   Plus,
   RefreshCw,
   Settings,
   Trash2,
 } from 'lucide-react'
-import { API_URL } from '../../api/client.js'
+import { API_URL, formatBytes } from '../../api/client.js'
 import {
   Alert,
+  Badge,
   Button,
   Card,
   EmptyState,
@@ -305,9 +307,21 @@ export default function ProjectHub({
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-line-subtle text-[11px] text-ink-muted">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {typeof project.size_bytes === 'number' && (
+                      <Badge
+                        tone="neutral"
+                        mono
+                        size="xxs"
+                        className="shrink-0"
+                        title={`Total project size: ${formatBytes(project.size_bytes)}`}
+                      >
+                        <HardDrive className="w-2.5 h-2.5 text-accent" />
+                        {formatBytes(project.size_bytes)}
+                      </Badge>
+                    )}
                     {stats.videos > 0 && (
-                      <span className="inline-flex items-center gap-1 text-info">
+                      <span className="inline-flex items-center gap-1 text-info shrink-0">
                         <Film className="w-3 h-3" />
                         {stats.videos}
                       </span>

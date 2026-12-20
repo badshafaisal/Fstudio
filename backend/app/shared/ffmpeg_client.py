@@ -13,6 +13,7 @@ from backend.app.shared.gpu_detect import active_compute_device
 
 _PREVIEW_LOCKS_GUARD = threading.Lock()
 _PREVIEW_LOCKS: dict[str, threading.Lock] = {}
+_PREVIEW_BUILD_SEM = threading.Semaphore(2)
 
 
 def _get_preview_lock(key: str) -> threading.Lock:
@@ -307,7 +308,7 @@ def generate_minimal_preview_mp4(
 
 
 def ensure_preview_mp4(target: Path, rel_posix: str, auto_build: bool = True) -> Path | None:
-    """Return cached MP4 preview, optionally generating on demand with a per-file lock."""
+    """Return cached MP4 preview, optionally generating on demand with a per-file lock & concurrency cap."""
     preview_file = preview_cache_path(rel_posix)
     if preview_file.is_file():
         return preview_file
@@ -315,7 +316,9 @@ def ensure_preview_mp4(target: Path, rel_posix: str, auto_build: bool = True) ->
         lock = _get_preview_lock(rel_posix)
         with lock:
             if not preview_file.is_file():
-                generate_minimal_preview_mp4(target, preview_file)
+                with _PREVIEW_BUILD_SEM:
+                    if not preview_file.is_file():
+                        generate_minimal_preview_mp4(target, preview_file)
     return preview_file if preview_file.is_file() else None
 
 

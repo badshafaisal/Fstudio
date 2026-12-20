@@ -25,13 +25,18 @@ def build_tree(directory: Path, base: Path) -> list[dict]:
         rel_posix = entry.relative_to(base).as_posix()
         if entry.is_dir():
             stat = entry.stat()
+            children = build_tree(entry, base)
+            folder_size = sum(
+                int(c.get("size_bytes", c.get("size", 0)) or 0) for c in children
+            )
             items.append(
                 {
                     "name": entry.name,
                     "path": rel_posix,
                     "type": "folder",
+                    "size_bytes": folder_size,
                     "modified": int(stat.st_mtime),
-                    "children": build_tree(entry, base),
+                    "children": children,
                 }
             )
         elif entry.is_file():

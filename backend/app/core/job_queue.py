@@ -37,6 +37,31 @@ class JobQueue:
         self._jobs: dict[str, dict[str, Any]] = {}
         self._procs: dict[str, subprocess.Popen] = {}
         self._cancelled: set[str] = set()
+        self._terminal_listeners: list[Callable[[dict[str, Any]], None]] = []
+        self._terminal_notified: set[str] = set()
+
+    def add_terminal_listener(self, fn: Callable[[dict[str, Any]], None]) -> None:
+        with self._lock:
+            if fn not in self._terminal_listeners:
+                self._terminal_listeners.append(fn)
+
+    def _notify_terminal(self, snapshot: dict[str, Any]) -> None:
+        status = str(snapshot.get("status") or "").lower()
+        jid = str(snapshot.get("job_id") or "")
+        if not jid or status not in {"completed", "error", "cancelled"}:
+            return
+        with self._lock:
+            if jid in self._terminal_notified:
+                return
+            self._terminal_notified.add(jid)
+            if len(self._terminal_notified) > 1000:
+                self._terminal_notified.clear()
+            listeners = list(self._terminal_listeners)
+        for fn in listeners:
+            try:
+                fn(snapshot)
+            except Exception:
+                pass
 
     def create(self, namespace: str, initial_data: dict[str, Any]) -> dict[str, Any]:
         job_id = uuid.uuid4().hex[:12]
@@ -78,6 +103,7 @@ class JobQueue:
                 terminal_ui.on_job_update(snapshot, prev_status=prev_status)
             except Exception:
                 pass
+            self._notify_terminal(snapshot)
 
     def set_proc(self, job_id: str, proc: subprocess.Popen | None) -> None:
         with self._lock:
@@ -133,6 +159,7 @@ class JobQueue:
             terminal_ui.on_job_update(snapshot, prev_status=prev_status)
         except Exception:
             pass
+        self._notify_terminal(snapshot)
         return snapshot
 
     @contextmanager

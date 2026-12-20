@@ -49,6 +49,10 @@ export async function checkHealth(apiUrl) {
   return apiFetch(apiUrl, '/api/system/health', { method: 'GET' });
 }
 
+export async function getActiveProject(apiUrl) {
+  return apiFetch(apiUrl, '/api/system/active-project', { method: 'GET' });
+}
+
 export async function getProjectsTree(apiUrl) {
   return apiFetch(apiUrl, '/api/projects/tree', { method: 'GET' });
 }
@@ -98,6 +102,42 @@ export async function saveExistingScript(apiUrl, relPath, content) {
   return apiFetch(apiUrl, '/api/scripts/text', {
     method: 'PUT',
     body: JSON.stringify({ path: relPath, content: String(content || '') }),
+  });
+}
+
+export async function listProjectScripts(apiUrl, projectPath) {
+  return apiFetch(apiUrl, `/api/scripts/list?project=${encodeURIComponent(projectPath)}`, {
+    method: 'GET',
+  });
+}
+
+export async function listMasterScripts(apiUrl) {
+  return apiFetch(apiUrl, '/api/scripts/master', { method: 'GET' });
+}
+
+export async function readMasterScript(apiUrl, name) {
+  return apiFetch(apiUrl, `/api/scripts/master/text?name=${encodeURIComponent(name)}`, {
+    method: 'GET',
+  });
+}
+
+export async function saveMasterScript(apiUrl, name, content, createOnly = false) {
+  return apiFetch(apiUrl, '/api/scripts/master', {
+    method: createOnly ? 'POST' : 'PUT',
+    body: JSON.stringify({ name, content: String(content || '') }),
+  });
+}
+
+export async function deleteMasterScript(apiUrl, name) {
+  return apiFetch(apiUrl, `/api/scripts/master?name=${encodeURIComponent(name)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function promoteScriptToMaster(apiUrl, path, masterName = '') {
+  return apiFetch(apiUrl, '/api/scripts/promote-to-master', {
+    method: 'POST',
+    body: JSON.stringify({ path, master_name: masterName }),
   });
 }
 
@@ -173,6 +213,24 @@ export async function resolveLicenseUrl(apiUrl, url) {
 export async function checkDuplicateLicense(apiUrl, projectPath, url) {
   const qs = `project=${encodeURIComponent(projectPath)}&url=${encodeURIComponent(url)}`;
   return apiFetch(apiUrl, `/api/licenses/check-duplicate?${qs}`, { method: 'GET' });
+}
+
+export async function listResearchItems(apiUrl, projectPath, category = 'all') {
+  const qs = `project=${encodeURIComponent(projectPath)}&category=${encodeURIComponent(category)}`;
+  return apiFetch(apiUrl, `/api/research/list?${qs}`, { method: 'GET' });
+}
+
+export async function saveResearchItem(apiUrl, body) {
+  return apiFetch(apiUrl, '/api/research/items', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function deleteResearchItem(apiUrl, itemId) {
+  return apiFetch(apiUrl, `/api/research/items/${encodeURIComponent(itemId)}`, {
+    method: 'DELETE',
+  });
 }
 
 export async function captureLicensedAsset(apiUrl, formData) {

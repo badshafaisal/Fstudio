@@ -1,4 +1,4 @@
-import { ArrowLeft, Folder, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, Folder, FolderInput, Pencil, Trash2 } from 'lucide-react'
 import Badge from './Badge.jsx'
 
 export function FolderCard({
@@ -11,6 +11,7 @@ export function FolderCard({
   alwaysShowActions = false,
   dropActive = false,
   onClick,
+  onMove,
   onRename,
   onDelete,
   onDragStart,
@@ -19,7 +20,7 @@ export function FolderCard({
   onDragLeave,
   onDrop,
 }) {
-  const hasActions = Boolean(topRightActions || onRename || onDelete)
+  const hasActions = Boolean(topRightActions || onMove || onRename || onDelete)
   const metaLabel =
     dropActive
       ? 'Drop to move'
@@ -76,6 +77,16 @@ export function FolderCard({
             >
               {topRightActions || (
                 <>
+                  {onMove && (
+                    <button
+                      type="button"
+                      onClick={onMove}
+                      title="Move to another project or folder"
+                      className="studio-btn studio-btn-ghost p-1 hover:text-accent"
+                    >
+                      <FolderInput className="w-3 h-3" />
+                    </button>
+                  )}
                   {onRename && (
                     <button
                       type="button"

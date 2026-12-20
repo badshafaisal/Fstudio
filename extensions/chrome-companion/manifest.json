@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Fstudio Companion",
-  "version": "1.5.1",
-  "description": "Use Gemini, ChatGPT, and the web side-by-side with Fstudio. Capture full scrolling webpages or custom tall regions, save scripts, log Public Domain/licensed images with stamped proof screenshots, import subtitle presets, and queue downloads.",
+  "version": "1.8.0",
+  "description": "Use Gemini, ChatGPT, and the web side-by-side with Fstudio. 1-click save YouTube & web links to Research Hub, capture full/custom webpages, save scripts, log Public Domain/licensed images with stamped proofs, and queue downloads.",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -46,6 +46,13 @@
         "mac": "Alt+Shift+F"
       },
       "description": "Open the Fstudio Companion side panel"
+    },
+    "save-to-research": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
+      "description": "Save current webpage or YouTube video to Fstudio Research Hub"
     }
   }
 }

@@ -116,6 +116,7 @@ export default function FloatingPreviewModal({
       open={Boolean(file)}
       onClose={handleRequestClose}
       title={file.name}
+      storageKey="fstudio:floating-preview-pos:v1"
       defaultWidth={
         isTextEditable
           ? 'min(820px, calc(100vw - 32px))'

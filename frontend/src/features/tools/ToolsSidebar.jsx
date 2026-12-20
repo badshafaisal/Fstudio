@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  BarChart3,
   Blocks,
   FolderKanban,
   FolderOpen,
@@ -17,6 +18,8 @@ export default function ToolsSidebar({
   currentProject,
   projectsCount,
   projectsRoot,
+  hubView = 'projects',
+  onSelectHubView,
   activeTool,
   rightDrawerOpen = false,
   rightDrawerModuleId = '',
@@ -101,6 +104,25 @@ export default function ToolsSidebar({
               </span>
             </button>
 
+            {/* Always-present Core Tool: Project Storage & Analytics Dashboard */}
+            <button
+              type="button"
+              title="Inspect folder sizes, largest files, proxy cache & project screen time"
+              onClick={() => onSelectTool('project_dashboard')}
+              className={`w-full px-2.5 py-2 text-left cursor-pointer flex items-center justify-between gap-2 studio-nav-item ${
+                activeTool === 'project_dashboard' ? 'studio-nav-item-active' : ''
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <BarChart3
+                  className={`w-4 h-4 shrink-0 transition-colors ${
+                    activeTool === 'project_dashboard' ? 'text-accent' : 'text-info'
+                  }`}
+                />
+                <span className="text-xs font-medium truncate">Project Dashboard</span>
+              </span>
+            </button>
+
             {/* Dynamically Installed Modules */}
             {sidebarModules.map((mod) => {
               const Icon = getModuleIcon(mod.icon)
@@ -151,12 +173,38 @@ export default function ToolsSidebar({
           </div>
 
           <div className="flex-1 p-2.5 space-y-3 overflow-y-auto">
-            <div className="px-2.5 py-2 rounded-[var(--radius-sm)] border studio-badge-accent text-xs flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 font-medium">
-                <FolderKanban className="w-3.5 h-3.5 text-accent" />
-                <span>All Projects</span>
-              </span>
-              <span className="text-[11px] font-mono">{projectsCount}</span>
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => onSelectHubView?.('projects')}
+                className={`w-full px-2.5 py-2 text-left cursor-pointer flex items-center justify-between gap-2 text-xs studio-nav-item ${
+                  hubView === 'projects' ? 'studio-nav-item-active' : ''
+                }`}
+              >
+                <span className="inline-flex items-center gap-2 font-medium min-w-0">
+                  <FolderKanban className="w-3.5 h-3.5 text-accent shrink-0" />
+                  <span className="truncate">All Projects</span>
+                </span>
+                <span className="text-[11px] font-mono shrink-0">{projectsCount}</span>
+              </button>
+
+              <button
+                type="button"
+                title="Total storage, cache cleanup, live GPU/RAM/CPU load & screen time"
+                onClick={() => onSelectHubView?.('dashboard')}
+                className={`w-full px-2.5 py-2 text-left cursor-pointer flex items-center justify-between gap-2 text-xs studio-nav-item ${
+                  hubView === 'dashboard' ? 'studio-nav-item-active' : ''
+                }`}
+              >
+                <span className="inline-flex items-center gap-2 font-medium min-w-0">
+                  <BarChart3
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      hubView === 'dashboard' ? 'text-accent' : 'text-info'
+                    }`}
+                  />
+                  <span className="truncate">Dashboard</span>
+                </span>
+              </button>
             </div>
 
             <div className="space-y-0.5 pt-1">

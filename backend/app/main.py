@@ -4,7 +4,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.app.core.about import ABOUT_META
 from backend.app.core.config import settings
 from backend.app.core.database import get_active_projects_dir, init_db
+from backend.app.core.job_queue import job_queue
 from backend.app.core.terminal_ui import install_clean_terminal_logging, terminal_ui
+from backend.app.features.analytics.service import run_startup_hygiene
+from backend.app.features.analytics.usage_repository import record_finished_job
 from backend.app.registry import register_features, run_module_startup_hooks
 from backend.app.shared.model_resolver import ensure_model_category_dirs
 
@@ -16,6 +19,8 @@ async def lifespan(_app: FastAPI):
     settings.resolved_cache_dir.mkdir(parents=True, exist_ok=True)
     settings.resolved_modules_dir.mkdir(parents=True, exist_ok=True)
     init_db()
+    job_queue.add_terminal_listener(record_finished_job)
+    run_startup_hygiene()
     try:
         get_active_projects_dir().mkdir(parents=True, exist_ok=True)
     except OSError:

@@ -5,8 +5,10 @@ import {
   findPreferredFolder,
   importSubtitlePresets,
   looksLikeSubtitlePresetJson,
+  saveMasterScript,
   stripJsonFences,
 } from '../shared/api.js';
+import { grabLatestAiReply } from './ai-bridge.js';
 import { $, populateSelect } from './dom.js';
 
 function slugFromTitle(title) {
@@ -28,6 +30,7 @@ export function initClipTab(ctx) {
   const sourceChip = $('clip-source-chip');
   const sourceText = $('clip-source-text');
   const sourceClear = $('clip-source-clear');
+  const btnGrabAi = $('btn-clip-grab-ai');
   const btnPaste = $('btn-clip-paste');
   const btnClear = $('btn-clip-clear');
   const metricsEl = $('clip-metrics');
@@ -40,6 +43,7 @@ export function initClipTab(ctx) {
   const inputFilename = $('input-clip-filename');
   const selectExt = $('select-clip-ext');
   const btnSave = $('btn-clip-save');
+  const btnSaveMaster = $('btn-clip-save-master');
   const checkReplace = $('check-preset-replace');
   const btnImport = $('btn-preset-import');
 
@@ -76,6 +80,7 @@ export function initClipTab(ctx) {
     const hasText = Boolean(textarea.value.trim());
     const online = ctx.state.online;
     btnSave.disabled = !online || !ctx.state.activeProject || !hasText;
+    if (btnSaveMaster) btnSaveMaster.disabled = !online || !ctx.hasFeature('script_editor') || !hasText;
     btnImport.disabled = !online || !hasText;
   }
 
@@ -108,6 +113,28 @@ export function initClipTab(ctx) {
   btnSwitchPreset.addEventListener('click', () => setMode('preset'));
   sourceClear.addEventListener('click', () => setSource(''));
   textarea.addEventListener('input', updateMetrics);
+
+  if (btnGrabAi) {
+    btnGrabAi.addEventListener('click', async () => {
+      btnGrabAi.disabled = true;
+      try {
+        await ctx.refreshActiveTab?.();
+        const res = await grabLatestAiReply(ctx.state.currentTab);
+        textarea.value = res.text;
+        setSource(`AI Reply (${res.source})`);
+        if (looksLikeSubtitlePresetJson(res.text)) setMode('preset');
+        else updateMetrics();
+        if (!inputFilename.value.trim()) {
+          inputFilename.value = slugFromTitle(ctx.state.currentTab?.title || 'gemini_script');
+        }
+        ctx.toast('Grabbed latest AI reply!');
+      } catch (err) {
+        ctx.toast(err.message || 'Could not grab AI reply', 'err');
+      } finally {
+        btnGrabAi.disabled = false;
+      }
+    });
+  }
 
   btnPaste.addEventListener('click', async () => {
     try {
@@ -155,10 +182,31 @@ export function initClipTab(ctx) {
     } catch (err) {
       ctx.toast(err.message, 'err');
     } finally {
-      btnSave.textContent = 'Save New File to Project';
+      btnSave.textContent = 'Save to Project';
       updateButtons();
     }
   });
+
+  if (btnSaveMaster) {
+    btnSaveMaster.addEventListener('click', async () => {
+      const content = textarea.value;
+      if (!content.trim()) return;
+      const stem = inputFilename.value.trim() || slugFromTitle(ctx.state.currentTab?.title || 'master_prompt');
+      const ext = selectExt.value || '.md';
+      const fname = stem.includes('.') ? stem : `${stem}${ext}`;
+      btnSaveMaster.disabled = true;
+      try {
+        const saved = await saveMasterScript(ctx.state.config.apiUrl, fname, content, false);
+        ctx.toast(`Saved "${saved.name}" to Master Library!`);
+        inputFilename.value = '';
+        await ctx.refreshTree();
+      } catch (err) {
+        ctx.toast(err.message, 'err');
+      } finally {
+        updateButtons();
+      }
+    });
+  }
 
   btnImport.addEventListener('click', async () => {
     const cleaned = stripJsonFences(textarea.value);

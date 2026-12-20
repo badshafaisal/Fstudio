@@ -5,6 +5,8 @@ import { Badge, Button, ThemeSwitcher } from '../ui'
 export default function TopHeader({
   currentProject,
   activeFolder,
+  activeTool = 'media_bin',
+  hubView = 'projects',
   selectedFile,
   projectsRoot,
   headerActions = [],
@@ -44,11 +46,15 @@ export default function TopHeader({
 
         <span className="text-xs text-ink-2 truncate" title={projectsRoot?.path || ''}>
           {currentProject
-            ? selectedFile
+            ? activeTool === 'project_dashboard'
+              ? `${currentProject.name} / Project Dashboard`
+              : selectedFile
               ? selectedFile.source === 'inbox'
                 ? `Global Downloads / ${selectedFile.path}`
                 : selectedFile.path
               : activeFolder || currentProject.name
+            : hubView === 'dashboard'
+            ? 'Studio Dashboard'
             : 'All Projects'}
         </span>
       </div>

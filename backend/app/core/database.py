@@ -179,12 +179,50 @@ def _m005_module_migrations_and_storage(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE installed_modules ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'")
 
 
+def _m006_studio_analytics_tables(conn: sqlite3.Connection) -> None:
+    """Local screen-time tracking and finished background job history for Studio Analytics."""
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS studio_usage_daily (
+            day TEXT NOT NULL,
+            project_path TEXT NOT NULL DEFAULT '',
+            tool_id TEXT NOT NULL DEFAULT 'workspace',
+            active_seconds INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (day, project_path, tool_id)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_usage_daily_day
+            ON studio_usage_daily (day DESC);
+
+        CREATE INDEX IF NOT EXISTS idx_usage_daily_project
+            ON studio_usage_daily (project_path, day DESC);
+
+        CREATE TABLE IF NOT EXISTS studio_job_history (
+            job_id TEXT PRIMARY KEY,
+            namespace TEXT NOT NULL,
+            module_id TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            project_path TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL,
+            duration_sec REAL NOT NULL DEFAULT 0.0,
+            error TEXT NOT NULL DEFAULT '',
+            finished_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_job_history_finished
+            ON studio_job_history (finished_at DESC);
+        """
+    )
+
+
 MIGRATIONS: list[tuple[int, str, Callable[[sqlite3.Connection], None]]] = [
     (1, "initial_core_tables", _m001_initial_core_tables),
     (2, "ai_chat_tables", _m002_ai_chat_tables),
     (3, "subtitle_presets_v3", _m003_subtitle_presets_v3),
     (4, "studio_manager_tables", _m004_studio_manager_tables),
     (5, "module_migrations_and_storage", _m005_module_migrations_and_storage),
+    (6, "studio_analytics_tables", _m006_studio_analytics_tables),
 ]
 
 
