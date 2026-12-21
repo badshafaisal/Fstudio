@@ -47,7 +47,7 @@ export default function App() {
 
   const [tree, setTree] = useState([])
   const [treeLoaded, setTreeLoaded] = useState(false)
-  const [projectsRoot, setProjectsRoot] = useState({ name: 'Fstudio_Projects', path: '' })
+  const [projectsRoot, setProjectsRoot] = useState({ name: 'Fstudio_Projects', path: '', cloudMounts: [] })
   const [activeProjectPath, setActiveProjectPath] = useState(initialProject)
   const [activeFolder, setActiveFolder] = useState(() => {
     if (!initialProject) return ''
@@ -183,6 +183,7 @@ export default function App() {
         setProjectsRoot({
           name: data.root_name || 'Fstudio_Projects',
           path: data.root || '',
+          cloudMounts: data.cloud_mounts || [],
         })
         setTreeLoaded(true)
       }
@@ -498,6 +499,7 @@ export default function App() {
           <ProjectHub
             projects={topLevelProjects}
             projectsRoot={projectsRoot}
+            cloudMounts={projectsRoot.cloudMounts || []}
             onOpenProject={(path) => handleOpenProject(path, 'media_bin')}
             onRefresh={loadProjects}
             onOpenSettings={() => setSettingsOpen(true)}

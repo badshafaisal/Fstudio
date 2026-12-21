@@ -2,12 +2,13 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 from fastapi import HTTPException
 from backend.app.core.database import get_active_projects_dir
+from backend.app.core.project_mounts import list_project_mounts
 
 ALLOWED_PROXY_SCHEMES = {"http", "https", "socks4", "socks4a", "socks5", "socks5h"}
 
 
 def get_projects_root() -> Path:
-    """Resolve and ensure the currently active projects root directory exists."""
+    """Resolve and ensure the currently active default projects root directory exists."""
     root = get_active_projects_dir().resolve()
     try:
         root.mkdir(parents=True, exist_ok=True)
@@ -19,17 +20,83 @@ def get_projects_root() -> Path:
     return root
 
 
-def resolve_safe_path(rel_path: str, allow_root: bool = False) -> Path:
-    """Resolve a relative path strictly inside the active projects root (blocks .. and root .)."""
-    base = get_projects_root()
-    cleaned = (rel_path or "").strip().strip("/\\")
-
+def _split_clean_parts(rel_path: str) -> tuple[str, ...]:
+    cleaned = (rel_path or "").strip().replace("\\", "/").strip("/")
     if not cleaned:
+        return ()
+    parts = Path(cleaned).parts
+    if any(p in {".", ".."} for p in parts):
+        raise HTTPException(status_code=400, detail="Invalid relative path traversal blocked.")
+    return parts
+
+
+def _lookup_external_mount(project_key: str) -> Path | None:
+    mounts = list_project_mounts()
+    rec = mounts.get(project_key)
+    if not rec:
+        return None
+    mount_path = Path(rec["abs_path"])
+    try:
+        if not mount_path.is_dir():
+            raise HTTPException(
+                status_code=503,
+                detail=f"Project '{project_key}' is currently offline/unmounted ({mount_path}). Mount your drive/rclone and refresh.",
+            )
+        return mount_path.resolve()
+    except HTTPException:
+        raise
+    except OSError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Cannot access external project '{project_key}' at '{mount_path}': {exc}",
+        ) from exc
+
+
+def to_project_rel(target: Path) -> str:
+    """Convert any absolute workspace path (default root OR external/rclone project) to logical POSIX path."""
+    resolved = target.resolve()
+    # 1. Check registered external / rclone project mounts first
+    for key, rec in list_project_mounts().items():
+        try:
+            mp = Path(rec["abs_path"]).resolve()
+        except OSError:
+            continue
+        if resolved == mp:
+            return key
+        if mp in resolved.parents:
+            sub = resolved.relative_to(mp).as_posix()
+            return f"{key}/{sub}"
+
+    # 2. Check active default projects root
+    base = get_projects_root()
+    if resolved == base:
+        return ""
+    if base in resolved.parents:
+        return resolved.relative_to(base).as_posix()
+
+    raise HTTPException(status_code=400, detail="Path is outside registered Fstudio project directories.")
+
+
+def resolve_safe_path(rel_path: str, allow_root: bool = False) -> Path:
+    """Resolve a logical path strictly inside default projects root OR a registered external project mount."""
+    parts = _split_clean_parts(rel_path)
+    if not parts:
         if allow_root:
-            return base
+            return get_projects_root()
         raise HTTPException(status_code=400, detail="Path cannot be empty.")
 
-    target = (base / cleaned).resolve()
+    # Check if top-level project lives in a custom / rclone mount
+    ext_root = _lookup_external_mount(parts[0])
+    if ext_root is not None:
+        if len(parts) == 1:
+            return ext_root
+        target = (ext_root / Path(*parts[1:])).resolve()
+        if target != ext_root and ext_root not in target.parents:
+            raise HTTPException(status_code=400, detail="Access outside mounted project directory is blocked.")
+        return target
+
+    base = get_projects_root()
+    target = (base / Path(*parts)).resolve()
     if target == base:
         if allow_root:
             return base
@@ -42,25 +109,37 @@ def resolve_safe_path(rel_path: str, allow_root: bool = False) -> Path:
 
 
 def resolve_safe_dir(target_folder: str = "", create_subfolder: str = "") -> tuple[Path, Path]:
-    """Resolve a destination folder (and optional nested subfolder) strictly inside projects root."""
-    base = get_projects_root()
-    cleaned_target = (target_folder or "").strip().strip("/\\")
-    target = (base / cleaned_target).resolve() if cleaned_target else base
-    if target != base and base not in target.parents:
-        raise HTTPException(status_code=400, detail="Access outside projects directory is blocked.")
+    """Resolve a destination folder strictly inside default root OR external project mount.
 
-    cleaned_sub = (create_subfolder or "").strip().strip("/\\")
-    if cleaned_sub:
-        if any(part in {".", ".."} for part in Path(cleaned_sub.replace("\\", "/")).parts):
-            raise HTTPException(status_code=400, detail="Invalid subfolder name.")
-        target = (target / cleaned_sub).resolve()
-        if target != base and base not in target.parents:
-            raise HTTPException(status_code=400, detail="Subfolder escapes projects directory.")
+    Returns (effective_base, target_dir) where effective_base is the mount's parent for external
+    projects (so target_dir.relative_to(effective_base) yields '<project_key>/...' seamlessly!).
+    """
+    parts = _split_clean_parts(target_folder)
+    ext_root = _lookup_external_mount(parts[0]) if parts else None
+
+    if ext_root is not None:
+        base_root = ext_root
+        effective_base = ext_root.parent
+        target = ext_root if len(parts) == 1 else (ext_root / Path(*parts[1:])).resolve()
+        if target != base_root and base_root not in target.parents:
+            raise HTTPException(status_code=400, detail="Access outside mounted project directory is blocked.")
+    else:
+        base_root = get_projects_root()
+        effective_base = base_root
+        target = (base_root / Path(*parts)).resolve() if parts else base_root
+        if target != base_root and base_root not in target.parents:
+            raise HTTPException(status_code=400, detail="Access outside projects directory is blocked.")
+
+    sub_parts = _split_clean_parts(create_subfolder)
+    if sub_parts:
+        target = (target / Path(*sub_parts)).resolve()
+        if target != base_root and base_root not in target.parents:
+            raise HTTPException(status_code=400, detail="Subfolder escapes project directory.")
 
     if target.is_file():
         raise HTTPException(status_code=400, detail="Target destination is a file, not a folder.")
 
-    return base, target
+    return effective_base, target
 
 
 def validate_proxy_url(raw_proxy: str) -> str:

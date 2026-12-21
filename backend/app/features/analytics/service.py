@@ -9,9 +9,10 @@ from fastapi import HTTPException
 from backend.app.core.config import ROOT_DIR, settings
 from backend.app.core.database import get_active_projects_dir, get_app_setting, set_app_setting
 from backend.app.core.job_queue import job_queue
-from backend.app.core.path_guard import resolve_safe_path
+from backend.app.core.path_guard import resolve_safe_path, to_project_rel
 from backend.app.features.manager.model_scanner import path_size_bytes
 from backend.app.features.manager.storage_service import clear_caches, get_storage_summary
+from backend.app.shared.ffmpeg_client import delete_preview_and_thumb_caches
 from .cache_cleaner import (
     clean_stale_tmp_files,
     clear_project_previews,
@@ -287,15 +288,8 @@ def delete_project_file_service(rel_path: str) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Only individual files can be deleted from Storage Analytics.")
 
     freed = int(target.stat().st_size)
+    clean_rel = to_project_rel(target)
+    freed += delete_preview_and_thumb_caches(target, clean_rel)
     target.unlink()
-
-    clean_rel = (rel_path or "").strip().replace("\\", "/").strip("/")
-    pcache = preview_file_for_rel(clean_rel)
-    if pcache.is_file():
-        try:
-            freed += int(pcache.stat().st_size)
-            pcache.unlink()
-        except OSError:
-            pass
 
     return {"status": "ok", "deleted": clean_rel, "freed_bytes": freed}

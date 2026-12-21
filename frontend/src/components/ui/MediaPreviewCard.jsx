@@ -52,11 +52,16 @@ function VideoPreviewCard({
   const isVertical = aspectRatio < 0.85
 
   useEffect(() => {
+    const el = videoRef.current
+    if (videoMounted && el && streamUrl && el.getAttribute('src') !== streamUrl) {
+      el.setAttribute('src', streamUrl)
+      el.load()
+    }
     return () => {
       if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current)
-      releaseMediaElement(videoRef.current)
+      releaseMediaElement(el)
     }
-  }, [])
+  }, [videoMounted, streamUrl])
 
   const handleMouseEnter = () => {
     setHovering(true)
@@ -286,8 +291,17 @@ function AudioPreviewCard({
   }, [activeAuditionKey, auditionKey, playing])
 
   useEffect(() => {
-    return () => releaseMediaElement(audioRef.current)
-  }, [])
+    const el = audioRef.current
+    if (playing && el) {
+      const targetSrc = rawFileUrl(item)
+      if (targetSrc && el.getAttribute('src') !== targetSrc) {
+        el.setAttribute('src', targetSrc)
+        el.load()
+        el.play().catch(() => {})
+      }
+    }
+    return () => releaseMediaElement(el)
+  }, [playing, item])
 
   const togglePlay = (e) => {
     e.stopPropagation()
@@ -470,116 +484,29 @@ function TextPreviewCard({
  * Uses lightweight cached poster thumbnails at rest and mounts at most one <video>/<audio>
  * pipeline on hover/audition so large projects (100+ videos) never hit Chromium's SIGILL limit.
  */
-export default function MediaPreviewCard({
-  item,
-  selected = false,
-  dragging = false,
-  activeAuditionKey = '',
-  onAuditionStart,
-  topRightActions = null,
-  alwaysShowActions = false,
-  footerMeta = null,
-  onSelect,
-  onMove,
-  onRename,
-  onDelete,
-  onDragStart,
-  onDragEnd,
-}) {
-  if (item.kind === 'video') {
-    return (
-      <VideoPreviewCard
-        item={item}
-        selected={selected}
-        dragging={dragging}
-        topRightActions={topRightActions}
-        alwaysShowActions={alwaysShowActions}
-        footerMeta={footerMeta}
-        onSelect={onSelect}
-        onMove={onMove}
-        onRename={onRename}
-        onDelete={onDelete}
-        onDragStart={onDragStart}
-        onDragEnd={onDragEnd}
-      />
-    )
-  }
-
-  if (item.kind === 'image') {
-    return (
-      <ImagePreviewCard
-        item={item}
-        selected={selected}
-        dragging={dragging}
-        topRightActions={topRightActions}
-        alwaysShowActions={alwaysShowActions}
-        footerMeta={footerMeta}
-        onSelect={onSelect}
-        onMove={onMove}
-        onRename={onRename}
-        onDelete={onDelete}
-        onDragStart={onDragStart}
-        onDragEnd={onDragEnd}
-      />
-    )
-  }
-
-  if (item.kind === 'audio') {
-    return (
-      <AudioPreviewCard
-        item={item}
-        selected={selected}
-        dragging={dragging}
-        activeAuditionKey={activeAuditionKey}
-        onAuditionStart={onAuditionStart}
-        topRightActions={topRightActions}
-        alwaysShowActions={alwaysShowActions}
-        footerMeta={footerMeta}
-        onSelect={onSelect}
-        onMove={onMove}
-        onRename={onRename}
-        onDelete={onDelete}
-        onDragStart={onDragStart}
-        onDragEnd={onDragEnd}
-      />
-    )
-  }
-
-  if (item.kind === 'text' || item.kind === 'subtitle') {
-    return (
-      <TextPreviewCard
-        item={item}
-        selected={selected}
-        dragging={dragging}
-        topRightActions={topRightActions}
-        alwaysShowActions={alwaysShowActions}
-        footerMeta={footerMeta}
-        onSelect={onSelect}
-        onMove={onMove}
-        onRename={onRename}
-        onDelete={onDelete}
-        onDragStart={onDragStart}
-        onDragEnd={onDragEnd}
-      />
-    )
-  }
+export default function MediaPreviewCard(props) {
+  const { item } = props
+  if (item.kind === 'video') return <VideoPreviewCard {...props} />
+  if (item.kind === 'image') return <ImagePreviewCard {...props} />
+  if (item.kind === 'audio') return <AudioPreviewCard {...props} />
+  if (item.kind === 'text' || item.kind === 'subtitle') return <TextPreviewCard {...props} />
 
   return (
     <MediaCard
       item={item}
       ratio={1.15}
-      selected={selected}
-      dragging={dragging}
-      footerMeta={footerMeta}
-      topRightActions={topRightActions}
-      alwaysShowActions={alwaysShowActions}
+      selected={props.selected}
+      dragging={props.dragging}
+      footerMeta={props.footerMeta}
+      topRightActions={props.topRightActions}
+      alwaysShowActions={props.alwaysShowActions}
       stageClassName="bg-input flex flex-col items-center justify-center gap-1.5 p-2"
-      onClick={() => onSelect && onSelect(item)}
-      onMove={onMove ? (e) => onMove(e, item) : undefined}
-      onRename={onRename ? (e) => onRename(e, item) : undefined}
-      onDelete={onDelete ? (e) => onDelete(e, item) : undefined}
-      onDragStart={onDragStart ? (e) => onDragStart(e, item) : undefined}
-      onDragEnd={onDragEnd}
+      onClick={() => props.onSelect && props.onSelect(item)}
+      onMove={props.onMove ? (e) => props.onMove(e, item) : undefined}
+      onRename={props.onRename ? (e) => props.onRename(e, item) : undefined}
+      onDelete={props.onDelete ? (e) => props.onDelete(e, item) : undefined}
+      onDragStart={props.onDragStart ? (e) => props.onDragStart(e, item) : undefined}
+      onDragEnd={props.onDragEnd}
     >
       <MediaKindIcon kind={item.kind} className="w-6 h-6 shrink-0" />
       <span className="text-[9px] font-mono uppercase text-ink-muted">

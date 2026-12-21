@@ -216,6 +216,20 @@ def _m006_studio_analytics_tables(conn: sqlite3.Connection) -> None:
     )
 
 
+def _m007_project_locations_table(conn: sqlite3.Connection) -> None:
+    """Track per-project custom storage locations (e.g. external SSD or rclone Google Drive mounts)."""
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS project_locations (
+            project_key TEXT PRIMARY KEY,
+            abs_path TEXT NOT NULL UNIQUE,
+            storage_type TEXT NOT NULL DEFAULT 'local',
+            created_at TEXT NOT NULL DEFAULT ''
+        );
+        """
+    )
+
+
 MIGRATIONS: list[tuple[int, str, Callable[[sqlite3.Connection], None]]] = [
     (1, "initial_core_tables", _m001_initial_core_tables),
     (2, "ai_chat_tables", _m002_ai_chat_tables),
@@ -223,6 +237,7 @@ MIGRATIONS: list[tuple[int, str, Callable[[sqlite3.Connection], None]]] = [
     (4, "studio_manager_tables", _m004_studio_manager_tables),
     (5, "module_migrations_and_storage", _m005_module_migrations_and_storage),
     (6, "studio_analytics_tables", _m006_studio_analytics_tables),
+    (7, "project_locations_table", _m007_project_locations_table),
 ]
 
 

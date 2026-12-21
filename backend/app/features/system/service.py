@@ -17,6 +17,7 @@ from backend.app.core.database import (
 )
 from backend.app.core.job_queue import job_queue
 from backend.app.core.lifecycle import BOOT_ID, is_managed_launcher, schedule_full_restart
+from backend.app.core.project_mounts import iter_all_project_roots
 from backend.app.shared.gpu_detect import active_compute_device, probe_nvidia_gpu
 
 _GIT_LOCK = threading.Lock()
@@ -73,7 +74,7 @@ def _build_portable_tool_env() -> dict[str, str]:
 
 
 def get_active_project_service() -> dict:
-    """Return the project currently open in Fstudio (validated against projects root)."""
+    """Return the project currently open in Fstudio (validated across default & external/rclone mounts)."""
     with _ACTIVE_PROJECT_LOCK:
         cached = _ACTIVE_PROJECT_STATE["path"]
         updated_at = float(_ACTIVE_PROJECT_STATE["updated_at"] or 0.0)
@@ -82,9 +83,8 @@ def get_active_project_service() -> dict:
     if "/" in clean:
         clean = clean.split("/", 1)[0]
     if clean:
-        proj_dir = (get_active_projects_dir() / clean).resolve()
-        root = get_active_projects_dir().resolve()
-        if not (proj_dir.is_dir() and root in proj_dir.parents):
+        valid_keys = {p["key"] for p in iter_all_project_roots() if p.get("mounted")}
+        if clean not in valid_keys:
             clean = ""
     return {
         "project_path": clean,
@@ -101,9 +101,8 @@ def set_active_project_service(project_path: str) -> dict:
     if "/" in clean:
         clean = clean.split("/", 1)[0]
     if clean:
-        root = get_active_projects_dir().resolve()
-        target = (root / clean).resolve()
-        if not (target.is_dir() and root in target.parents):
+        valid_keys = {p["key"] for p in iter_all_project_roots() if p.get("mounted")}
+        if clean not in valid_keys:
             raise HTTPException(status_code=404, detail=f"Project '{clean}' not found.")
     now = time.time()
     with _ACTIVE_PROJECT_LOCK:

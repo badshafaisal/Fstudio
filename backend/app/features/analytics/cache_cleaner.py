@@ -6,7 +6,8 @@ from pathlib import Path
 import shutil
 import time
 from backend.app.core.config import settings
-from backend.app.core.path_guard import get_projects_root, resolve_safe_path
+from backend.app.core.path_guard import get_projects_root, resolve_safe_path, to_project_rel
+from backend.app.core.project_mounts import iter_all_project_roots
 from backend.app.features.manager.model_scanner import path_size_bytes
 
 STALE_TMP_SUFFIXES = (".tmp", ".part", ".ytdl")
@@ -84,14 +85,15 @@ def clean_stale_tmp_files(
     min_age_sec: int = 300,
 ) -> dict[str, int]:
     """Delete leftover crashed .tmp/.part files inside projects older than min_age_sec."""
-    root = resolve_safe_path(project_rel_path) if project_rel_path.strip() else get_projects_root()
-    if not root.is_dir():
-        return {"removed": 0, "freed_bytes": 0}
+    if project_rel_path.strip():
+        roots = [resolve_safe_path(project_rel_path)]
+    else:
+        roots = [p["abs_path"] for p in iter_all_project_roots() if p.get("mounted")]
     active_ids = {jid for jid in (active_job_ids or set()) if jid}
     now_ts = time.time()
     removed = 0
     freed = 0
-    stack = [root]
+    stack = [r for r in roots if r.is_dir()]
     while stack:
         cur = stack.pop()
         try:
@@ -120,8 +122,8 @@ def clean_stale_tmp_files(
 
 def clear_project_previews(project_rel_path: str) -> dict[str, int]:
     """Delete ONLY preview proxy MP4s in cache/previews matching videos inside one project."""
-    base = get_projects_root()
     project_dir = resolve_safe_path(project_rel_path)
+    proj_rel = to_project_rel(project_dir)
     previews_dir = settings.resolved_cache_dir / "previews"
     if not project_dir.is_dir() or not previews_dir.is_dir():
         return {"removed": 0, "freed_bytes": 0}
@@ -142,7 +144,7 @@ def clear_project_previews(project_rel_path: str) -> dict[str, int]:
                         elif entry.is_file(follow_symlinks=False):
                             if Path(entry.name).suffix.lower() not in PREVIEW_VIDEO_EXTS:
                                 continue
-                            rel_posix = Path(entry.path).relative_to(base).as_posix()
+                            rel_posix = f"{proj_rel}/{Path(entry.path).relative_to(project_dir).as_posix()}"
                             pcache = preview_file_for_rel(rel_posix)
                             if pcache.is_file():
                                 sz = int(pcache.stat().st_size)

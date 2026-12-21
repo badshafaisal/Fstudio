@@ -207,6 +207,10 @@ export default function DaVinciPreviewPlayer({
 
   useEffect(() => {
     const el = videoRef.current
+    if (el && srcUrl && el.getAttribute('src') !== srcUrl) {
+      el.setAttribute('src', srcUrl)
+      el.load()
+    }
     return () => {
       if (!el) return
       try {

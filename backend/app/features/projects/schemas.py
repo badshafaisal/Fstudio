@@ -9,6 +9,11 @@ class CreateItemRequest(BaseModel):
 class CreateProjectRequest(BaseModel):
     name: str
     template: str = "youtube"
+    parent_dir: str = ""
+
+
+class LinkProjectRequest(BaseModel):
+    folder_path: str
 
 
 class RenameItemRequest(BaseModel):

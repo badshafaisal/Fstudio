@@ -3,6 +3,7 @@ from pathlib import Path
 import string
 from fastapi import HTTPException
 from backend.app.core.config import ROOT_DIR, resolve_path_value, settings
+from backend.app.core.project_mounts import detect_cloud_mounts, has_rclone_installed
 from backend.app.shared.gpu_detect import get_compute_preferences, resolve_effective_threads
 from backend.app.shared.hardware_probe import get_cpu_cores, probe_hardware
 from .repository import (
@@ -60,6 +61,8 @@ def get_preferences_payload() -> dict:
         "effective_cpu_threads": resolve_effective_threads(compute["cpu_threads"]),
         "low_priority_cpu": compute["low_priority_cpu"],
         "hardware": probe_hardware(),
+        "cloud_mounts": detect_cloud_mounts(),
+        "rclone_installed": has_rclone_installed(),
     }
 
 
@@ -151,6 +154,9 @@ def _get_quick_roots() -> list[dict]:
             return
         seen.add(resolved)
         roots.append({"label": label, "path": resolved})
+
+    for m in detect_cloud_mounts():
+        add_root(f"☁ {m['label']}", Path(m["path"]))
 
     add_root("Beside Fstudio", ROOT_DIR.parent)
     home = Path.home()

@@ -190,3 +190,25 @@ def ensure_media_thumbnail(
     if ext in IMAGE_EXTS:
         return src_file, "application/octet-stream"
     return None
+
+
+def remove_media_thumbnail(src_file: Path, cache_key: str) -> int:
+    """Remove cached thumbnail for src_file if present; returns bytes freed."""
+    thumbs_dir = settings.resolved_cache_dir / "thumbnails"
+    if not thumbs_dir.is_dir():
+        return 0
+    try:
+        st = src_file.stat()
+    except OSError:
+        return 0
+    raw = f"{cache_key}|{int(st.st_mtime_ns)}|{int(st.st_size)}".encode("utf-8")
+    digest = hashlib.sha1(raw).hexdigest()[:24]
+    candidate = thumbs_dir / f"{digest}.jpg"
+    if not candidate.is_file():
+        return 0
+    try:
+        sz = int(candidate.stat().st_size)
+        candidate.unlink()
+        return sz
+    except OSError:
+        return 0

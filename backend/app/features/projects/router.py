@@ -3,6 +3,7 @@ from fastapi.responses import FileResponse
 from .schemas import (
     CreateItemRequest,
     CreateProjectRequest,
+    LinkProjectRequest,
     MoveItemRequest,
     RenameItemRequest,
 )
@@ -13,9 +14,11 @@ from .service import (
     delete_item_service,
     get_templates_service,
     get_tree_service,
+    link_project_service,
     move_item_service,
     rename_item_service,
     resolve_raw_file,
+    unlink_project_service,
     upload_files_service,
 )
 
@@ -35,6 +38,16 @@ def get_project_templates() -> dict:
 @router.post("/create")
 def create_project(payload: CreateProjectRequest) -> dict:
     return create_project_service(payload)
+
+
+@router.post("/link")
+def link_project(payload: LinkProjectRequest) -> dict:
+    return link_project_service(payload)
+
+
+@router.delete("/unlink")
+def unlink_project(path: str = Query(...)) -> dict:
+    return unlink_project_service(path)
 
 
 @router.post("/folder")

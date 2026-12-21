@@ -7,7 +7,8 @@ import time
 from typing import Any
 from fastapi import HTTPException
 from backend.app.core.config import settings
-from backend.app.core.path_guard import get_projects_root, resolve_safe_path
+from backend.app.core.path_guard import get_projects_root, resolve_safe_path, to_project_rel
+from backend.app.core.project_mounts import iter_all_project_roots
 from backend.app.shared.file_helpers import detect_media_kind
 from .cache_cleaner import (
     PREVIEW_VIDEO_EXTS,
@@ -90,15 +91,16 @@ def _dir_size_fast(root: Path) -> int:
 
 def _scan_project_summary(
     project_dir: Path,
-    base: Path,
+    proj_rel: str,
     previews_dir_exists: bool,
     now_ts: float,
     stale_age_sec: int,
     top_heap: list[tuple[int, str, dict[str, Any]]],
     top_n: int,
+    storage_type: str = "local",
+    is_external: bool = False,
 ) -> dict[str, Any]:
-    proj_rel = project_dir.relative_to(base).as_posix()
-    proj_name = project_dir.name
+    proj_name = proj_rel
     size_bytes = 0
     file_count = 0
     folder_count = 0
@@ -134,7 +136,7 @@ def _scan_project_summary(
                             size_bytes += fsize
                             if fmtime > latest_mtime:
                                 latest_mtime = fmtime
-                            rel_posix = Path(entry.path).relative_to(base).as_posix()
+                            rel_posix = f"{proj_rel}/{Path(entry.path).relative_to(project_dir).as_posix()}"
                             if is_stale_tmp_name(entry.name) and (now_ts - fmtime) >= stale_age_sec:
                                 stale_bytes += fsize
                                 stale_count += 1
@@ -180,33 +182,36 @@ def _scan_project_summary(
         "preview_cache_bytes": preview_bytes,
         "stale_tmp_bytes": stale_bytes,
         "stale_tmp_count": stale_count,
+        "storage_type": storage_type,
+        "is_external": is_external,
+        "abs_path": str(project_dir),
     }
 
 
 def analyze_all_projects(top_n: int = 10, stale_age_sec: int = 300) -> dict[str, Any]:
-    """Compute complete storage breakdown across every project plus global top-N largest files."""
+    """Compute complete storage breakdown across every default & mounted/rclone project."""
     base = get_projects_root()
     previews_dir_exists = (settings.resolved_cache_dir / "previews").is_dir()
     now_ts = time.time()
     top_heap: list[tuple[int, str, dict[str, Any]]] = []
     projects: list[dict[str, Any]] = []
 
-    if base.is_dir():
-        try:
-            with os.scandir(base) as it:
-                dirs = [
-                    Path(e.path)
-                    for e in it
-                    if not e.name.startswith(".") and not e.is_symlink() and e.is_dir(follow_symlinks=False)
-                ]
-        except OSError:
-            dirs = []
-        for proj_dir in dirs:
-            projects.append(
-                _scan_project_summary(
-                    proj_dir, base, previews_dir_exists, now_ts, stale_age_sec, top_heap, top_n
-                )
+    for entry in iter_all_project_roots():
+        if not entry.get("mounted"):
+            continue
+        projects.append(
+            _scan_project_summary(
+                entry["abs_path"],
+                entry["key"],
+                previews_dir_exists,
+                now_ts,
+                stale_age_sec,
+                top_heap,
+                top_n,
+                storage_type=str(entry.get("storage_type") or "local"),
+                is_external=bool(entry.get("is_external")),
             )
+        )
 
     projects.sort(key=lambda p: (p["size_bytes"], p["modified"]), reverse=True)
     total_bytes = sum(p["size_bytes"] for p in projects)
@@ -230,8 +235,8 @@ def analyze_all_projects(top_n: int = 10, stale_age_sec: int = 300) -> dict[str,
 
 
 class _ProjectScanCtx:
-    def __init__(self, base: Path, project_rel: str, top_n: int, stale_age_sec: int) -> None:
-        self.base = base
+    def __init__(self, project_dir: Path, project_rel: str, top_n: int, stale_age_sec: int) -> None:
+        self.project_dir = project_dir
         self.project_rel = project_rel
         self.top_n = top_n
         self.stale_age_sec = stale_age_sec
@@ -254,7 +259,7 @@ class _ProjectScanCtx:
         fsize, fmtime = st
         if fmtime > self.latest_mtime:
             self.latest_mtime = fmtime
-        rel_posix = Path(entry.path).relative_to(self.base).as_posix()
+        rel_posix = f"{self.project_rel}/{Path(entry.path).relative_to(self.project_dir).as_posix()}"
         if is_stale_tmp_name(entry.name) and (self.now_ts - fmtime) >= self.stale_age_sec:
             self.stale_bytes += fsize
             self.stale_count += 1
@@ -330,13 +335,12 @@ class _ProjectScanCtx:
 
 def analyze_project(project_rel_path: str, top_n: int = 15, stale_age_sec: int = 300) -> dict[str, Any]:
     """Compute per-folder storage, media-type split, top-N largest files, and proxy cache for one project."""
-    base = get_projects_root()
     project_dir = resolve_safe_path(project_rel_path)
     if not project_dir.is_dir():
         raise HTTPException(status_code=404, detail="Project folder not found.")
 
-    project_rel = project_dir.relative_to(base).as_posix()
-    ctx = _ProjectScanCtx(base, project_rel, top_n, stale_age_sec)
+    project_rel = to_project_rel(project_dir)
+    ctx = _ProjectScanCtx(project_dir, project_rel, top_n, stale_age_sec)
     ctx.latest_mtime = int(project_dir.stat().st_mtime)
 
     folder_rows: list[dict[str, Any]] = []
@@ -381,7 +385,7 @@ def analyze_project(project_rel_path: str, top_n: int = 15, stale_age_sec: int =
                         total_folders += csub["folder_count"]
                         subfolders.append({
                             "name": child.name,
-                            "path": cpath.relative_to(base).as_posix(),
+                            "path": f"{project_rel}/{cpath.relative_to(project_dir).as_posix()}",
                             "size_bytes": csub["size_bytes"],
                             "file_count": csub["file_count"],
                             "video_count": csub["video_count"],
@@ -395,7 +399,7 @@ def analyze_project(project_rel_path: str, top_n: int = 15, stale_age_sec: int =
                 subfolders.sort(key=lambda r: (r["size_bytes"], r["file_count"]), reverse=True)
                 folder_rows.append({
                     "name": entry.name,
-                    "path": epath.relative_to(base).as_posix(),
+                    "path": f"{project_rel}/{epath.relative_to(project_dir).as_posix()}",
                     "size_bytes": direct_size + sum(r["size_bytes"] for r in subfolders),
                     "file_count": direct_files + sum(r["file_count"] for r in subfolders),
                     "video_count": direct_videos + sum(r["video_count"] for r in subfolders),
@@ -444,13 +448,10 @@ def analyze_project(project_rel_path: str, top_n: int = 15, stale_age_sec: int =
             sub["share_pct"] = round((sub["size_bytes"] / denom) * 100.0, 1) if total_bytes > 0 else 0.0
 
     all_projects_bytes = 0
-    if base.is_dir():
-        try:
-            for e in os.scandir(base):
-                if e.is_dir(follow_symlinks=False) and not e.name.startswith(".") and not e.is_symlink():
-                    all_projects_bytes += total_bytes if e.name == project_dir.name else _dir_size_fast(Path(e.path))
-        except OSError:
-            all_projects_bytes = total_bytes
+    for pinfo in iter_all_project_roots():
+        if not pinfo.get("mounted"):
+            continue
+        all_projects_bytes += total_bytes if pinfo["key"] == project_rel else _dir_size_fast(pinfo["abs_path"])
     share_all = round((total_bytes / max(1, all_projects_bytes)) * 100.0, 1) if all_projects_bytes > 0 else 0.0
 
     media_total = max(1, sum(b["bytes"] for b in ctx.media_stats.values()))

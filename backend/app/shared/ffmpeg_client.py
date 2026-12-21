@@ -72,6 +72,57 @@ def remap_preview_cache(old_rel_posix: str, new_rel_posix: str) -> None:
             pass
 
 
+def delete_preview_and_thumb_caches(target: Path, logical_rel: str) -> int:
+    """Delete cached MP4 preview proxy & JPEG thumbnail for a file or every file inside a folder."""
+    from backend.app.shared.thumb_service import remove_media_thumbnail
+
+    clean_rel = (logical_rel or "").strip().replace("\\", "/").strip("/")
+    if not clean_rel or not target.exists():
+        return 0
+
+    previews_dir = settings.resolved_cache_dir / "previews"
+    freed = 0
+
+    def _clean_single(fpath: Path, rel_posix: str) -> int:
+        local_freed = 0
+        if previews_dir.is_dir():
+            digest = hashlib.sha1(rel_posix.encode("utf-8")).hexdigest()[:20]
+            pcache = previews_dir / f"{digest}.mp4"
+            if pcache.is_file():
+                try:
+                    local_freed += int(pcache.stat().st_size)
+                    pcache.unlink()
+                except OSError:
+                    pass
+        local_freed += remove_media_thumbnail(fpath, f"project::{rel_posix}")
+        return local_freed
+
+    if target.is_file():
+        return _clean_single(target, clean_rel)
+
+    if target.is_dir():
+        stack = [target]
+        while stack:
+            cur = stack.pop()
+            try:
+                with os.scandir(cur) as it:
+                    for entry in it:
+                        try:
+                            if entry.is_symlink():
+                                continue
+                            ep = Path(entry.path)
+                            if entry.is_dir(follow_symlinks=False):
+                                stack.append(ep)
+                            elif entry.is_file(follow_symlinks=False):
+                                sub = ep.relative_to(target).as_posix()
+                                freed += _clean_single(ep, f"{clean_rel}/{sub}")
+                        except OSError:
+                            continue
+            except OSError:
+                continue
+    return freed
+
+
 def probe_duration_seconds(media_path: Path, env: dict[str, str] | None = None) -> float:
     ffprobe = resolve_ffprobe_exe()
     if not ffprobe:

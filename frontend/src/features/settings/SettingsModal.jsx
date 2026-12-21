@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
   Check,
+  Cloud,
   Folder,
   FolderOpen,
   FolderPlus,
@@ -236,6 +237,18 @@ export default function SettingsModal({ open, onClose, onSaved, theme, onChangeT
                   <Button variant="subtle" size="xs" onClick={() => setProjectsInput('./projects')}>
                     Inside Fstudio
                   </Button>
+                  {(prefs?.cloud_mounts || []).map((m) => (
+                    <Button
+                      key={m.path}
+                      variant="info"
+                      size="xs"
+                      icon={Cloud}
+                      onClick={() => setProjectsInput(m.path)}
+                      title={`Use mounted drive: ${m.path}`}
+                    >
+                      {m.label}
+                    </Button>
+                  ))}
                 </div>
               </div>
 
