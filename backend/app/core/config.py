@@ -122,6 +122,16 @@ class Settings(BaseSettings):
         return self.venv_tts_dir / "bin" / "python"
 
     @property
+    def venv_voxcpm_dir(self) -> Path:
+        return self.resolved_runtime_dir / "venv-voxcpm"
+
+    @property
+    def venv_voxcpm_python_bin(self) -> Path:
+        if os.name == "nt":
+            return self.venv_voxcpm_dir / "Scripts" / "python.exe"
+        return self.venv_voxcpm_dir / "bin" / "python"
+
+    @property
     def node_bin_dir(self) -> Path:
         if os.name == "nt":
             return self.resolved_runtime_dir / "node"

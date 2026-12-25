@@ -23,7 +23,7 @@ export default function ToolDeckShell({
     <Panel
       animate
       dropActive={dropActive}
-      className={`flex flex-col flex-1 min-h-0 max-h-full overflow-hidden ${className}`}
+      className={`flex flex-col flex-1 min-w-0 w-full min-h-0 max-h-full overflow-hidden ${className}`}
       {...props}
     >
       <div
@@ -57,7 +57,7 @@ export default function ToolDeckShell({
 
       {hasChildren && (
         <div
-          className={`flex-1 min-h-0 px-3.5 py-2.5 flex flex-col ${
+          className={`flex-1 min-w-0 w-full min-h-0 overflow-x-hidden px-3.5 py-2.5 flex flex-col ${
             scrollBody ? 'studio-scroll gap-2.5' : 'overflow-hidden'
           } ${bodyClassName}`}
         >

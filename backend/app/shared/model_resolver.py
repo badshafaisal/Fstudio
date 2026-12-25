@@ -359,3 +359,79 @@ def resolve_voice_model_dir(folder_name: str, required_files: tuple[str, ...] | 
                 if all((entry / f).is_file() for f in required_files):
                     return entry
     return None
+
+
+def is_valid_voxcpm_dir(path: Path) -> bool:
+    if not path.is_dir():
+        return False
+    if not ((path / "config.json").is_file() and (path / "audiovae.pth").is_file()):
+        return False
+    return (path / "model.safetensors").is_file() or any(path.glob("*.safetensors")) or (path / "pytorch_model.bin").is_file()
+
+
+def get_voxcpm_target_dir(variant: str = "voxcpm2") -> Path:
+    folder = "voxcpm1.5" if str(variant).strip().lower() in {"voxcpm1.5", "1.5", "v1.5"} else "voxcpm2"
+    return get_category_dir("voice") / folder
+
+
+def list_installed_voxcpm_models() -> list[dict[str, Any]]:
+    """ComfyUI-style scanner returning ONLY currently installed VoxCPM2 / VoxCPM1.5 / custom models."""
+    voice_dir = get_category_dir("voice")
+    models_root_resolved = voice_dir.resolve()
+    items: list[dict[str, Any]] = []
+    seen_paths: set[Path] = set()
+
+    def _add(mid: str, variant: str, label: str, folder: Path, is_custom: bool, sr: int) -> None:
+        rp = folder.resolve()
+        if rp in seen_paths:
+            return
+        seen_paths.add(rp)
+        in_models = rp == models_root_resolved or models_root_resolved in rp.parents
+        items.append(
+            {
+                "id": mid,
+                "variant": variant,
+                "label": label,
+                "folder_name": folder.name,
+                "path": str(folder),
+                "source": "models" if in_models else "legacy_cache",
+                "is_custom": is_custom,
+                "sample_rate": sr,
+                "supports_reference_clone": variant == "voxcpm2",
+                "supports_voice_design": variant == "voxcpm2",
+            }
+        )
+
+    def _legacy_snap(repo_folder: str) -> Path | None:
+        snaps = settings.resolved_cache_dir / "hf" / "hub" / repo_folder / "snapshots"
+        if snaps.is_dir():
+            for snap in sorted(snaps.iterdir(), key=lambda p: p.name, reverse=True):
+                if is_valid_voxcpm_dir(snap):
+                    return snap
+        return None
+
+    v2_pref = voice_dir / "voxcpm2"
+    v2_dir = v2_pref if is_valid_voxcpm_dir(v2_pref) else _legacy_snap("models--openbmb--VoxCPM2")
+    if v2_dir is not None:
+        _add("voxcpm2", "voxcpm2", "VoxCPM2 (2B · 48kHz · 30 Langs)", v2_dir, False, 48000)
+
+    v15_pref = voice_dir / "voxcpm1.5"
+    v15_dir = v15_pref if is_valid_voxcpm_dir(v15_pref) else _legacy_snap("models--openbmb--VoxCPM1.5")
+    if v15_dir is not None:
+        _add("voxcpm1.5", "voxcpm1.5", "VoxCPM 1.5 (800M · 44.1kHz · Fast)", v15_dir, False, 44100)
+
+    if voice_dir.is_dir():
+        for entry in sorted(voice_dir.iterdir(), key=lambda p: p.name.lower()):
+            if not entry.is_dir() or entry.name.startswith(".") or entry.resolve() in seen_paths:
+                continue
+            if is_valid_voxcpm_dir(entry):
+                is_v2 = (entry / "tokenization_voxcpm2.py").is_file() or "2" in entry.name
+                _add(
+                    f"custom:{entry.name}",
+                    "voxcpm2" if is_v2 else "voxcpm1.5",
+                    f"{entry.name} (Custom VoxCPM)",
+                    entry,
+                    True,
+                    48000 if is_v2 else 44100,
+                )
+    return items

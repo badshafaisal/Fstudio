@@ -16,7 +16,7 @@
       "requires_gpu": false,
       "min_core_version": "0.3.0",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/script_editor.zip",
-      "sha256": "ef22d9550a8743a6e9d0c727ee2580af623f2a8d3e760bf2a98f658a38a32bf3",
+      "sha256": "3e85f8a4a6bf0d697e3c09329ead726c1b3460a7717eb2cb69a1701bfe620abf",
       "ui_slots": {
         "sidebar": {
           "label": "Script Editor",
@@ -94,7 +94,7 @@
       ],
       "restart_on_uninstall": "never",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/research_hub.zip",
-      "sha256": "5e7f5649e00f187dab2dda9f3a31c7a761585723d1881b343a8ca7a4392e02c8"
+      "sha256": "64a8379806734c13508ecf64bd23780ef255e35825db64407a13243a8db605e7"
     },
     {
       "schema_version": "fstudio.module.v1",
@@ -152,6 +152,63 @@
       "db_tables": [],
       "restart_on_uninstall": "never",
       "changelog": "Upgraded Video -> Audio into Video Tools: exact decimal-MB compression (with 1 auto-retry, 2-pass CPU & GPU NVENC), direct MP4/MOV/MKV/WebM conversion & lossless remux, DaVinci Resolve Free DNxHR preset, alpha-safe codecs (qtrle/png/ProRes 4444 8-bit/VP9), OBS multi-track audio preservation, 10s sample preview, batch/folder processing, and verified safe Keep/Trash/Delete original handling."
+    },
+    {
+      "schema_version": "fstudio.module.v1",
+      "id": "image_tools",
+      "name": "Image Tools",
+      "version": "1.0.0",
+      "changelog": "Initial release: universal image converter (WebP/AVIF/PNG/JPG/BMP/TIFF/GIF/ICO), batch folder WebP -> PNG/JPG conversion, Target-KB & quality compression, proportional resize, EXIF auto-orient & metadata strip, Google Drive/rclone safe writes, and safe Keep/Trash/Delete original handling.",
+      "category": "Media & Audio",
+      "tagline": "Convert WebP/PNG/JPG/TIFF/GIF/ICO, resize & compress images in batch",
+      "description": "Fast, lossless-capable image studio: convert WebP or any image format into PNG, JPG, WebP, BMP, TIFF, GIF, or ICO (single or entire folders at once), compress to target KB, resize proportionally, preserve or flatten transparency cleanly, and manage originals safely.",
+      "icon": "Image",
+      "accent": "text-accent",
+      "order": 22,
+      "requires_gpu": false,
+      "min_core_version": "0.3.0",
+      "ui_slots": {
+        "sidebar": {
+          "label": "Image Tools",
+          "mode": "deck"
+        },
+        "deck": "ImageToolsDeck",
+        "preview_actions": [
+          {
+            "id": "convert_image",
+            "label": "Image Tools",
+            "icon": "Image",
+            "kinds": [
+              "image"
+            ],
+            "target_tool": "image_tools"
+          }
+        ]
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "api_prefix": "/api/image-tools",
+        "job_namespace": "image_tools"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "core",
+        "python_packages": [],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.02,
+        "python_deps": 0,
+        "default_model": 0
+      },
+      "models": [],
+      "db_tables": [],
+      "restart_on_uninstall": "never",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/image_tools.zip",
+      "sha256": "62330c67062874a325fb93a32c62c0c9bcc45d6649247d32f8ec42972a420ec3"
     },
     {
       "schema_version": "fstudio.module.v1",
@@ -246,7 +303,7 @@
       ],
       "restart_on_uninstall": "never",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/license_tracker.zip",
-      "sha256": "3d952b8fe70cde7f03308f1ec0b8fc5fbfb2b55c900a79034b8f4fb8c5e6e4ef"
+      "sha256": "e870cd4e80cbea947afefa0d6597680e722603cee34b6c7d5548443c205e9e93"
     },
     {
       "schema_version": "fstudio.module.v1",
@@ -353,7 +410,7 @@
       "schema_version": "fstudio.module.v1",
       "id": "subtitles",
       "name": "Subtitle Studio",
-      "version": "3.2.0",
+      "version": "3.3.0",
       "category": "AI & Captions",
       "tagline": "Whisper AI -> .srt & transparent Alpha .mov",
       "description": "Word-level transcription, extensible v3 motion/glow/gradient/3D presets, standalone hooks, per-line positioning, selective range export, and Straight-Alpha .mov.",
@@ -363,7 +420,7 @@
       "requires_gpu": false,
       "min_core_version": "0.3.0",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/subtitles.zip",
-      "sha256": "d56d958c545dd538c130bfec8eed4cde9fc969c90c386fb7aee76c998fa5dc06",
+      "sha256": "b32a82afae76ccde2a80dcc73f467036800f7ec79b44f20dad65b5642a957c89",
       "ui_slots": {
         "sidebar": {
           "label": "Subtitle Studio",
@@ -403,7 +460,7 @@
         "npm_packages": []
       },
       "size_estimates_mb": {
-        "code": 0.12,
+        "code": 0.17,
         "python_deps": 185,
         "default_model": 465
       },
@@ -435,7 +492,7 @@
         "subtitle_preset_revisions"
       ],
       "restart_on_uninstall": "if_loaded_native",
-      "changelog": "Added compact QuickTime RLE Alpha (.mov), ProRes 4444 8-bit Compact (.mov), and PNG compression_level 6 for smaller transparent subtitle exports, plus heavy-job serialization with Video Tools (on top of v3.1.0 unified preview, VS Code JSON editor, and versioned preset DB)."
+      "changelog": "Added Full-Paragraph Word-by-Word Reveal with locked Justified Editorial layout, 2 new Paragraph starter presets, Per-Word Custom Multi-Color Marker Paintbar (box/brush/underline/text + Shift+Click phrase highlight), and optional Per-Word Keyboard SFX (live preview, DaVinci-safe .mov PCM embed, burned-in .mp4 mix, and standalone .wav download)."
     },
     {
       "schema_version": "fstudio.module.v1",
@@ -511,17 +568,17 @@
       "schema_version": "fstudio.module.v1",
       "id": "voice",
       "name": "Voice Studio Pro (GPU)",
-      "version": "1.0.4",
+      "version": "1.1.0",
       "category": "AI & Audio",
       "tagline": "Chatterbox AI voice generation & cloning (GPU, optional CPU switch)",
-      "description": "Local Chatterbox Main 500M TTS with zero-shot voice cloning, smart sentence chunking, inline [pause Xs] timing, pitch-preserving speed control, and GPU/CPU quick switching for GPU PCs.",
+      "description": "Local Chatterbox Main 500M TTS with zero-shot voice cloning, Pitch & Voice Body shaping, Global Master Voice Profiles, AI JSON Preset Studio, 1-second draft re-toning, and cache-first Draft preview before saving.",
       "icon": "Mic",
       "accent": "text-accent",
       "order": 61,
       "requires_gpu": true,
       "min_core_version": "0.3.2",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/voice.zip",
-      "sha256": "c17b6a91187870f91964eca56eb755510f91beab5785cf85600cc14390fffb52",
+      "sha256": "b3aa3fa9de820b40b2ed3ded1ce5b07f8d63a3b9205174bd4df1a1a6da2c8fa4",
       "ui_slots": {
         "sidebar": {
           "label": "Voice Studio Pro",
@@ -546,7 +603,7 @@
         "npm_packages": []
       },
       "size_estimates_mb": {
-        "code": 0.03,
+        "code": 0.05,
         "python_deps": 2600,
         "default_model": 3050
       },
@@ -568,7 +625,70 @@
       ],
       "db_tables": [],
       "restart_on_uninstall": "if_loaded_native",
-      "changelog": "Added ComfyUI-style installed-only model selector with Chatterbox Main (500M), Chatterbox Turbo (350M), and custom models."
+      "changelog": "Added Pitch & Voice Body shaping (deep/thin without cloning), 1s Draft Re-Tone, Global Master Voice Profiles across all projects, and VS Code-style AI JSON Preset Studio."
+    },
+    {
+      "schema_version": "fstudio.module.v1",
+      "id": "voxcpm2",
+      "name": "VoxCPM2 Studio (48kHz Clone)",
+      "version": "1.0.0",
+      "category": "AI & Audio",
+      "tagline": "48kHz Studio TTS, Voice Design, Zero-Transcript & Ultimate Voice Cloning",
+      "description": "Standalone OpenBMB VoxCPM2 (Apache 2.0, Commercial-Safe) AI Voice Studio in its own isolated runtime: 48kHz studio output, 30+ languages, Natural-Language Voice Design, Controllable Voice Cloning, Ultimate Hi-Fi Cloning with Auto-Transcribe, Saved Voice Profiles, smart 6GB VRAM safe mode with automatic CPU fallback, and full diffusion/CFG/retry controls.",
+      "changelog": "Initial release: standalone VoxCPM2 2B (48kHz) + optional VoxCPM 1.5 (800M) with all 4 synthesis/cloning modes, mic recorder, ref trimmer, Whisper auto-transcribe, saved voice profiles, and 6GB GPU safe auto-fallback.",
+      "icon": "AudioLines",
+      "accent": "text-accent",
+      "order": 62,
+      "requires_gpu": false,
+      "min_core_version": "0.3.2",
+      "ui_slots": {
+        "sidebar": {
+          "label": "VoxCPM2 Studio",
+          "mode": "deck"
+        },
+        "deck": "VoxCpmDeck"
+      },
+      "backend": {
+        "entry": "backend/router.py",
+        "hooks": "backend/hooks.py",
+        "api_prefix": "/api/voxcpm2",
+        "job_namespace": "voxcpm2"
+      },
+      "frontend": {
+        "entry": "frontend/index.jsx",
+        "prod_entry": "frontend/dist/index.mjs"
+      },
+      "dependencies": {
+        "python_env": "venv-voxcpm",
+        "managed_by_module": true,
+        "python_packages": [],
+        "npm_packages": []
+      },
+      "size_estimates_mb": {
+        "code": 0.04,
+        "python_deps": 2800,
+        "default_model": 4960
+      },
+      "models": [
+        {
+          "id": "voice/voxcpm2",
+          "label": "VoxCPM2 (2B \u00b7 48kHz Studio \u00b7 30 Langs)",
+          "size_mb": 4960,
+          "required": false,
+          "default_selected": true
+        },
+        {
+          "id": "voice/voxcpm1.5",
+          "label": "VoxCPM 1.5 (800M \u00b7 44.1kHz \u00b7 Fast 6GB)",
+          "size_mb": 1950,
+          "required": false,
+          "default_selected": false
+        }
+      ],
+      "db_tables": [],
+      "restart_on_uninstall": "never",
+      "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/voxcpm2.zip",
+      "sha256": "4fe148dc9db0b3e74447b93af776bf4d91161782ca4fe080230d51b5e64b33cb"
     },
     {
       "schema_version": "fstudio.module.v1",
@@ -584,7 +704,7 @@
       "requires_gpu": false,
       "min_core_version": "0.3.0",
       "download_url": "https://github.com/badshafaisal/Fstudio-modules/releases/download/modules-latest/ai_chat.zip",
-      "sha256": "97a5589a5608624a3537c8d8bbd1b9ffd8c4a62bacd66e1ac49af81ebece216f",
+      "sha256": "d81c2f0c8b6bff6cfa106403746fa70423ff4fb69ee9dff2195a79b729014deb",
       "ui_slots": {
         "sidebar": {
           "label": "AI Script Agent",

@@ -28,9 +28,11 @@ _NAMESPACE_META = {
     "downloader": ("downloader", "URL Downloader"),
     "tools": ("video_to_audio", "Video Tools"),
     "video_to_audio": ("video_to_audio", "Video Tools"),
+    "image_tools": ("image_tools", "Image Tools"),
     "subtitles": ("subtitles", "Subtitle Studio"),
     "voice": ("voice", "Voice Studio Pro"),
     "voice_lite": ("voice_lite", "Voice Studio Lite"),
+    "voxcpm2": ("voxcpm2", "VoxCPM2 Studio"),
     "manager": ("manager", "Studio Manager"),
 }
 

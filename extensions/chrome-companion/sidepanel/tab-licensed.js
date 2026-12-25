@@ -24,9 +24,11 @@ import {
   extractFileNameFromUrl,
   isDirectImageUrl,
   isHttpUrl,
+  isLocalAppUrl,
   mergeDomAndApiMeta,
   normalizeManualPageUrl,
   readClipboardImageFile,
+  sameBaseDomain,
   sameHost,
   sameUrlLoosely,
   todayIso,
@@ -190,7 +192,12 @@ export function initLicensedBox(ctx) {
     formVisible = true;
     form.classList.remove('hidden');
     const tabUrl = ctx.state.currentTab?.url || '';
-    if (isHttpUrl(tabUrl) && !isDirectImageUrl(tabUrl) && (clearPrevious || !inputPageUrl.value.trim())) {
+    if (
+      isHttpUrl(tabUrl) &&
+      !isLocalAppUrl(tabUrl) &&
+      !isDirectImageUrl(tabUrl) &&
+      (clearPrevious || !inputPageUrl.value.trim())
+    ) {
       inputPageUrl.value = tabUrl;
     }
     updateWaybackAndRiskUi();
@@ -209,12 +216,15 @@ export function initLicensedBox(ctx) {
     const activeTabUrl = activeTab?.url || '';
 
     let normalized = normalizeManualPageUrl(inputPageUrl.value);
-    // If Source Page URL accidentally holds a direct .jpg/.png from the same site as the open tab,
-    // upgrade it automatically to the active tab's real File/Record Page URL (e.g. catalog.archives.gov/id/...)!
+    // If Source Page URL is empty or accidentally holds a direct .jpg/.webp CDN link while a real webpage tab is open,
+    // upgrade it automatically to the active tab's real webpage URL (works for ANY website + CDN subdomains!).
     if (
       isHttpUrl(activeTabUrl) &&
+      !isLocalAppUrl(activeTabUrl) &&
       !isDirectImageUrl(activeTabUrl) &&
-      (!normalized || (isDirectImageUrl(normalized) && sameHost(normalized, activeTabUrl)))
+      (!normalized ||
+        (isDirectImageUrl(normalized) &&
+          (sameHost(normalized, activeTabUrl) || sameBaseDomain(normalized, activeTabUrl) || normalized === imageDownloadUrl)))
     ) {
       normalized = activeTabUrl;
       inputPageUrl.value = normalized;
@@ -262,14 +272,20 @@ export function initLicensedBox(ctx) {
       const merged = mergeDomAndApiMeta(domMeta, apiMeta, normalized);
       applyResolvedMeta(merged, forceReplace);
 
-      // Upgrade dragged thumbnail to full-res Wikimedia/LOC URL when no local file was uploaded
-      if (merged.image_download_url && !imageFromLocalDrop) {
+      // Single-record archives (Wikimedia/LOC/NARA): upgrade dragged thumbnail to full-res image.
+      // Generic websites (news/blogs/etc.): NEVER overwrite a specific image the user already dragged/picked/pasted!
+      const isArchiveUpgrade = ['wikimedia', 'loc', 'nara'].includes(merged.provider);
+      const shouldPopulateImg =
+        Boolean(merged.image_download_url) &&
+        !imageFromLocalDrop &&
+        (isArchiveUpgrade || (!imageFile && !imageDownloadUrl));
+      if (shouldPopulateImg) {
         const fetched = await tryBrowserFetchImage(
           merged.image_download_url,
           merged.suggested_filename || 'licensed_image.jpg'
         );
         if (fetched) setImage(fetched, merged.image_download_url, false);
-        else setImage(null, merged.image_download_url, false);
+        else if (!imageFile) setImage(null, merged.image_download_url, false);
       }
 
       if (merged.warning) {
@@ -442,9 +458,11 @@ export function initLicensedBox(ctx) {
   btnUseTabUrl.addEventListener('click', async () => {
     if (ctx.refreshActiveTab) await ctx.refreshActiveTab();
     const u = ctx.state.currentTab?.url || '';
-    if (isHttpUrl(u)) {
+    if (isHttpUrl(u) && !isLocalAppUrl(u)) {
       inputPageUrl.value = u;
       runAutoFill({ forceReplace: true, silentMissing: false });
+    } else if (isLocalAppUrl(u)) {
+      ctx.toast('Switch to the source website tab first (active tab is Fstudio)', 'err');
     } else {
       ctx.toast('Active tab has no http(s) URL', 'err');
     }

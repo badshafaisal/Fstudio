@@ -188,6 +188,18 @@ class JobQueue:
             if acquired:
                 self._heavy_lock.release()
 
+    def remove(self, job_id: str, namespace: str | None = None) -> dict[str, Any] | None:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None or (namespace is not None and job.get("namespace") != namespace):
+                return None
+            if job["status"] not in {"completed", "error", "cancelled"}:
+                return None
+            self._jobs.pop(job_id, None)
+            self._cancelled.discard(job_id)
+            self._procs.pop(job_id, None)
+            return dict(job)
+
     def clear_finished(self, namespace: str | None = None) -> int:
         removed = 0
         with self._lock:

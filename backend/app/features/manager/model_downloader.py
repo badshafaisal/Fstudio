@@ -72,7 +72,7 @@ def _resolve_hf_token(override: str = "") -> str:
 def _assert_no_active_job_for_category(category: str) -> None:
     ns_map: dict[str, tuple[str, ...]] = {
         "whisper": ("subtitles",),
-        "voice": ("voice", "voice_lite"),
+        "voice": ("voice", "voice_lite", "voxcpm2"),
     }
     namespaces = ns_map.get(category) or ()
     for ns in namespaces:

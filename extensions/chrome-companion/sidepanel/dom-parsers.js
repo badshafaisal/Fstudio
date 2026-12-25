@@ -239,15 +239,77 @@ function extractPageLicenseDom() {
     return out;
   }
 
-  // 4. Generic website: STRICT SAFE MODE — only explicit rel="license" & author meta
-  out.author = metaContent('meta[name="author"]') || metaContent('meta[property="article:author"]');
-  const title = clean(document.title, 120);
-  out.original_source = title ? `${host} · ${title}` : host;
+  // 4. Generic website (ANY site: news, blogs, museums, archives, stock, Wikipedia articles, etc.)
+  // STRICT SAFE MODE: only reads structured meta/JSON-LD/rel="license" — NEVER guesses PD from prose.
+  const siteName = metaContent('meta[property="og:site_name"]') || host.replace(/^www\./, '');
+  const rawTitle = metaContent('meta[property="og:title"]') || clean(document.title, 140);
+  out.original_source = rawTitle ? `${siteName} · ${rawTitle}`.slice(0, 220) : siteName;
+
+  let ldAuthor = '';
+  let ldImage = '';
+  let ldLicHref = '';
+  for (const script of Array.from(document.querySelectorAll('script[type="application/ld+json"]')).slice(0, 8)) {
+    try {
+      const parsed = JSON.parse(script.textContent || '');
+      const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.['@graph']) ? parsed['@graph'] : [parsed];
+      for (const node of list) {
+        if (!node || typeof node !== 'object') continue;
+        if (!ldAuthor) {
+          const a = Array.isArray(node.author) ? node.author[0] : node.author || node.creator;
+          const nm = typeof a === 'string' ? a : a?.name;
+          if (nm && !String(nm).startsWith('http')) ldAuthor = clean(nm, 140);
+        }
+        if (!ldImage && node.image) {
+          const im = Array.isArray(node.image) ? node.image[0] : node.image;
+          const u = typeof im === 'string' ? im : im?.url || im?.contentUrl;
+          if (u) ldImage = absUrl(u);
+        }
+        if (!ldLicHref && typeof node.license === 'string' && node.license.startsWith('http')) {
+          ldLicHref = node.license.toLowerCase();
+        }
+      }
+    } catch {
+      // Ignore malformed JSON-LD
+    }
+  }
+
+  const metaAuth = metaContent('meta[name="author"]') || metaContent('meta[property="article:author"]');
+  out.author = (metaAuth && !metaAuth.startsWith('http') ? metaAuth : '') || ldAuthor;
+
+  // Pick best candidate image from active DOM (og:image -> twitter:image -> JSON-LD -> largest visible <img>)
+  const ogImg = metaContent('meta[property="og:image"]') || metaContent('meta[name="twitter:image"]') || ldImage;
+  if (ogImg) {
+    out.image_download_url = absUrl(ogImg);
+  } else {
+    let bestImg = '';
+    let bestArea = 0;
+    for (const im of Array.from(document.querySelectorAll('img'))) {
+      const src = im.currentSrc || im.getAttribute('src') || '';
+      if (!src || src.startsWith('data:image/svg')) continue;
+      const w = im.naturalWidth || 0;
+      const h = im.naturalHeight || 0;
+      if (w < 220 || h < 150) continue;
+      const area = w * h;
+      if (area > bestArea) {
+        bestArea = area;
+        bestImg = absUrl(src);
+      }
+    }
+    if (bestImg) out.image_download_url = bestImg;
+  }
+  if (out.image_download_url) {
+    try {
+      const seg = decodeURIComponent(new URL(out.image_download_url).pathname.split('/').pop() || '');
+      if (seg && seg.includes('.') && seg.length <= 100) out.suggested_filename = seg;
+    } catch {
+      // Keep blank
+    }
+  }
 
   const licEl =
     document.querySelector('link[rel~="license"][href]') ||
     document.querySelector('a[rel~="license"][href]');
-  const licHref = (licEl?.getAttribute('href') || '').toLowerCase();
+  const licHref = (licEl?.getAttribute('href') || ldLicHref || '').toLowerCase();
   if (licHref.includes('creativecommons.org/publicdomain/zero')) {
     out.license_type = 'CC0 1.0 Public Domain';
   } else if (licHref.includes('creativecommons.org/publicdomain/mark')) {
@@ -261,7 +323,7 @@ function extractPageLicenseDom() {
   } else if (licHref.includes('creativecommons.org/licenses/by/')) {
     out.license_type = 'CC BY (Attribution Required)';
   } else {
-    out.warning = 'Unknown site — License left Unverified. Verify on the page and select manually.';
+    out.warning = 'Website URL captured — License left Unverified (verify on page & select manually).';
   }
   return out;
 }

@@ -426,6 +426,8 @@ def main() -> int:
                 "--reload",
                 "--reload-dir",
                 "backend",
+                "--reload-dir",
+                "modules",
             ],
             cwd=str(ROOT_DIR),
             env=env,

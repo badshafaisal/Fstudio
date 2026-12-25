@@ -15,6 +15,7 @@ TOOL_LABELS: dict[str, str] = {
     "research_hub": "Research Hub",
     "video_to_audio": "Video Tools",
     "tools": "Video Tools",
+    "image_tools": "Image Tools",
     "inbox": "Global Downloads",
     "license_tracker": "License Tracker",
     "downloader": "URL Downloader",
@@ -22,6 +23,7 @@ TOOL_LABELS: dict[str, str] = {
     "subtitles": "Subtitle Studio",
     "voice": "Voice Studio Pro",
     "voice_lite": "Voice Studio Lite",
+    "voxcpm2": "VoxCPM2 Studio",
     "ai_chat": "AI Assistant",
     "manager": "Studio Manager",
 }
@@ -30,9 +32,11 @@ _NAMESPACE_TO_MODULE = {
     "downloader": "downloader",
     "tools": "video_to_audio",
     "video_to_audio": "video_to_audio",
+    "image_tools": "image_tools",
     "subtitles": "subtitles",
     "voice": "voice",
     "voice_lite": "voice_lite",
+    "voxcpm2": "voxcpm2",
     "manager": "manager",
 }
 

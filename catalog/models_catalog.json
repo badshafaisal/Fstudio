@@ -167,6 +167,34 @@
       "vram_hint": "~0.3 GB RAM (CPU)",
       "requires_token": false,
       "description": "Ultra-fast, ultra-light offline English neural voice ideal for older laptops & low RAM."
+    },
+    {
+      "id": "voice/voxcpm2",
+      "name": "VoxCPM2 (2B · 48kHz Studio · 30 Langs)",
+      "category": "voice",
+      "folder_name": "voxcpm2",
+      "module_id": "voxcpm2",
+      "repo_id": "openbmb/VoxCPM2",
+      "allow_patterns": ["config.json", "model.safetensors", "audiovae.pth", "tokenizer*", "special_tokens_map.json", "tokenization_*.py", "*.json"],
+      "required_files": ["config.json", "model.safetensors", "audiovae.pth"],
+      "estimated_mb": 4960,
+      "vram_hint": "~5.5–8 GB CUDA (6GB Safe / CPU Fallback)",
+      "requires_token": false,
+      "description": "Apache 2.0 48kHz studio TTS with Voice Design, Zero-Transcript Controllable Cloning & Hi-Fi Ultimate Cloning across 30 languages."
+    },
+    {
+      "id": "voice/voxcpm1.5",
+      "name": "VoxCPM 1.5 (800M · 44.1kHz · Fast 6GB)",
+      "category": "voice",
+      "folder_name": "voxcpm1.5",
+      "module_id": "voxcpm2",
+      "repo_id": "openbmb/VoxCPM1.5",
+      "allow_patterns": ["config.json", "model.safetensors", "audiovae.pth", "tokenizer*", "special_tokens_map.json", "*.json", "*.py"],
+      "required_files": ["config.json", "audiovae.pth"],
+      "estimated_mb": 1950,
+      "vram_hint": "~2.8 GB CUDA (Ultra-fast on 6GB GPU)",
+      "requires_token": false,
+      "description": "Lighter, faster VoxCPM 1.5 (44.1kHz EN/ZH) ideal for rapid iteration on 6GB GPUs."
     }
   ]
 }

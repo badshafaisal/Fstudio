@@ -15,6 +15,7 @@ from backend.app.shared.model_resolver import (
     ensure_model_category_dirs,
     is_valid_chatterbox_dir,
     is_valid_chatterbox_turbo_dir,
+    is_valid_voxcpm_dir,
     is_valid_whisper_dir,
     resolve_chatterbox_local_dir,
     resolve_chatterbox_turbo_local_dir,
@@ -114,7 +115,7 @@ def _check_folder_status(category: str, entry: Path, required_files: list[str] |
             return "installed"
         return "incomplete" if any(entry.iterdir()) else "not_installed"
     if category == "voice":
-        if is_valid_chatterbox_dir(entry) or is_valid_chatterbox_turbo_dir(entry):
+        if is_valid_chatterbox_dir(entry) or is_valid_chatterbox_turbo_dir(entry) or is_valid_voxcpm_dir(entry):
             return "installed"
     # Generic signature check for checkpoints, loras, vae, llm, controlnet, upscalers, custom
     has_weights = any(

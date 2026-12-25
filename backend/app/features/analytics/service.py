@@ -56,6 +56,7 @@ def _get_cached_studio_storage(force: bool = False) -> dict[str, Any]:
     cache = settings.resolved_cache_dir
     cache_paths = {
         "previews": cache / "previews",
+        "voice_drafts": cache / "voice_drafts",
         "tmp": cache / "tmp",
         "uv": cache / "uv",
         "npm": cache / "npm",
@@ -123,11 +124,12 @@ def update_analytics_prefs(
 
 
 def run_startup_hygiene() -> None:
-    """Safely prune orphaned cache/tmp files and enforce optional preview cache cap on boot."""
+    """Safely prune orphaned cache/tmp & old un-finalized voice drafts, and enforce optional preview cache cap on boot."""
     try:
         prefs = get_analytics_prefs()
         if prefs["auto_clean_tmp_on_boot"]:
             safe_wipe_tmp_dir(settings.resolved_cache_dir / "tmp", active_ids=set())
+            safe_wipe_tmp_dir(settings.resolved_cache_dir / "voice_drafts", active_ids=set())
         if prefs["preview_cache_cap_mb"] > 0:
             enforce_preview_cache_cap(int(prefs["preview_cache_cap_mb"]))
     except Exception:

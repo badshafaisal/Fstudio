@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Fstudio Companion",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Use Gemini, ChatGPT, and the web side-by-side with Fstudio. 1-click save YouTube & web links to Research Hub, capture full/custom webpages, save scripts, log Public Domain/licensed images with stamped proofs, and queue downloads.",
   "icons": {
     "16": "icons/icon-16.png",

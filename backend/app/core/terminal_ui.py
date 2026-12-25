@@ -35,10 +35,12 @@ _NS_LABELS = {
     "manager": "manager",
     "voice_lite": "voice-lite",
     "voice": "voice-pro",
+    "voxcpm2": "voxcpm2",
     "subtitles": "subtitles",
     "downloader": "download",
     "video_to_audio": "video",
     "tools": "video",
+    "image_tools": "image",
     "ai_chat": "ai-chat",
 }
 

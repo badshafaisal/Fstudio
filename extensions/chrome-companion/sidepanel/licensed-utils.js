@@ -38,9 +38,33 @@ export function isDirectImageUrl(rawUrl) {
   }
 }
 
+export function isLocalAppUrl(rawUrl) {
+  const s = String(rawUrl || '').trim().toLowerCase();
+  if (!s) return true;
+  if (!s.startsWith('http://') && !s.startsWith('https://')) return true;
+  try {
+    const h = new URL(s).hostname.toLowerCase();
+    return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.local');
+  } catch {
+    return true;
+  }
+}
+
 export function sameHost(urlA, urlB) {
   try {
     return new URL(urlA).hostname.toLowerCase() === new URL(urlB).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+export function sameBaseDomain(urlA, urlB) {
+  try {
+    const base = (u) => {
+      const parts = new URL(u).hostname.toLowerCase().split('.').filter(Boolean);
+      return parts.length >= 2 ? parts.slice(-2).join('.') : parts.join('.');
+    };
+    return base(urlA) === base(urlB);
   } catch {
     return false;
   }
@@ -189,10 +213,12 @@ export function mergeDomAndApiMeta(domMeta, apiMeta, fallbackUrl) {
   const d = domMeta || {};
   const a = apiMeta || {};
   const license = d.license_type || a.license_type || '';
+  const provider = a.provider || (d.parser ? d.parser.replace(/_dom$/, '') : 'generic');
   const warning = license
     ? d.warning || a.warning || ''
-    : d.warning || a.warning || 'Unknown site — License left Unverified. Verify on the page and select manually.';
+    : d.warning || a.warning || 'Website URL captured — License left Unverified (select or type manually).';
   return {
+    provider,
     source_page_url: a.source_page_url || d.source_page_url || fallbackUrl,
     original_source: d.original_source || a.original_source || '',
     license_type: license,

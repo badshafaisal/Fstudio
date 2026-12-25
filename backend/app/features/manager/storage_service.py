@@ -21,6 +21,7 @@ def get_storage_summary() -> dict[str, Any]:
         {"id": "venv_tts_cpu", "label": "Voice Lite Runtime (venv-tts-cpu)", "path": str(rt / "venv-tts-cpu"), "bytes": path_size_bytes(rt / "venv-tts-cpu"), "clearable": False},
         {"id": "node_ffmpeg", "label": "Node.js + FFmpeg + Python", "path": str(rt), "bytes": path_size_bytes(rt / "node") + path_size_bytes(rt / "ffmpeg") + path_size_bytes(rt / "python"), "clearable": False},
         {"id": "previews", "label": "Media Previews & Thumbnails", "path": str(cache / "previews"), "bytes": path_size_bytes(cache / "previews") + path_size_bytes(cache / "thumbnails"), "clearable": True, "cache_key": "previews"},
+        {"id": "voice_drafts", "label": "Voice Studio Draft Cache", "path": str(cache / "voice_drafts"), "bytes": path_size_bytes(cache / "voice_drafts"), "clearable": True, "cache_key": "voice_drafts"},
         {"id": "tmp", "label": "Temporary Files (tmp)", "path": str(cache / "tmp"), "bytes": path_size_bytes(cache / "tmp"), "clearable": True, "cache_key": "tmp"},
         {"id": "uv", "label": "Python Package Cache (uv)", "path": str(cache / "uv"), "bytes": path_size_bytes(cache / "uv"), "clearable": True, "cache_key": "uv"},
         {"id": "npm", "label": "Node Package Cache (npm)", "path": str(cache / "npm"), "bytes": path_size_bytes(cache / "npm"), "clearable": True, "cache_key": "npm"},
@@ -70,6 +71,7 @@ def clear_caches(targets: list[str]) -> dict[str, Any]:
     cache = settings.resolved_cache_dir
     mapping = {
         "previews": cache / "previews",
+        "voice_drafts": cache / "voice_drafts",
         "tmp": cache / "tmp",
         "uv": cache / "uv",
         "npm": cache / "npm",

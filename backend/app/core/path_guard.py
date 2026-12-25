@@ -1,8 +1,11 @@
+import os
 from pathlib import Path
+import time
 from urllib.parse import urlsplit, urlunsplit
+import uuid
 from fastapi import HTTPException
 from backend.app.core.database import get_active_projects_dir
-from backend.app.core.project_mounts import list_project_mounts
+from backend.app.core.project_mounts import classify_storage_type, list_project_mounts
 
 ALLOWED_PROXY_SCHEMES = {"http", "https", "socks4", "socks4a", "socks5", "socks5h"}
 
@@ -140,6 +143,53 @@ def resolve_safe_dir(target_folder: str = "", create_subfolder: str = "") -> tup
         raise HTTPException(status_code=400, detail="Target destination is a file, not a folder.")
 
     return effective_base, target
+
+
+def safe_write_bytes(target: Path, data: bytes) -> None:
+    """Write bytes safely on BOTH local SSDs (atomic tmp+replace) and rclone/FUSE mounts (direct write).
+
+    On remote FUSE mounts like `rclone mount --vfs-cache-mode writes`, creating hidden `.tmp`
+    dotfiles and immediately calling `os.replace()` triggers extra Drive API calls and can fail
+    with EIO/EXDEV/EBUSY. Writing directly to `target` in one sequential write is native to VFS.
+    """
+    target.parent.mkdir(parents=True, exist_ok=True)
+    is_remote = classify_storage_type(target.parent) != "local"
+    if not is_remote:
+        tmp = target.with_name(f".{target.name}.{uuid.uuid4().hex[:6]}.tmp")
+        try:
+            tmp.write_bytes(data)
+            os.replace(tmp, target)
+            return
+        except OSError:
+            if tmp.exists():
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+            # Fallback to direct write below if filesystem rejects atomic rename
+        finally:
+            if tmp.exists():
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+
+    last_exc: OSError | None = None
+    for attempt in range(2):
+        try:
+            with target.open("wb") as fh:
+                fh.write(data)
+            return
+        except OSError as exc:
+            last_exc = exc
+            if attempt == 0:
+                time.sleep(0.2)
+    assert last_exc is not None
+    raise last_exc
+
+
+def safe_write_text(target: Path, text: str, encoding: str = "utf-8") -> None:
+    safe_write_bytes(target, (text or "").encode(encoding))
 
 
 def validate_proxy_url(raw_proxy: str) -> str:
